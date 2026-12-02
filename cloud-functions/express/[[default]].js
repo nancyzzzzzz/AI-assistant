@@ -1,8 +1,8 @@
 import express from 'express';
 import {openBlob} from '../../lib/blob.mjs';
 import {dispatch} from '../../lib/bridge.mjs';
-export function createApp({env=process.env,storageFactory=()=>openBlob(env)}={}){
- const app=express();app.disable('x-powered-by');
+function configureApp(app,{env=process.env,storageFactory=()=>openBlob(env)}={}){
+ app.disable('x-powered-by');
  app.use(express.raw({type:()=>true,limit:'256kb'}));
  app.use(async(req,res)=>{
   try{
@@ -15,4 +15,7 @@ export function createApp({env=process.env,storageFactory=()=>openBlob(env)}={})
  app.use((e,req,res,next)=>res.status(e.status===413?413:400).set('Cache-Control','no-store').json({error:'请求格式错误或内容过长'}));
  return app;
 }
-export default createApp();
+export function createApp(options){return configureApp(express(),options);}
+const app = express();
+configureApp(app);
+export default app;
