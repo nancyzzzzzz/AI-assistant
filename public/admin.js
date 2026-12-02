@@ -1,4 +1,4 @@
-import {api} from './api.js?v=1.2.0';
+import {api} from './api.js?v=1.3.0';
 const el=document.querySelector('#admin');const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let pass='',students=[];
 function login(msg=''){el.innerHTML=`<form class="panel admin-login"><h2>教师后台</h2><p class="micro">请输入后端设置的教师密码。</p><label for="password">教师密码</label><input id="password" type="password" required><p role="alert">${esc(msg)}</p><button class="primary" type="submit">登录</button></form>`;el.querySelector('form').onsubmit=async e=>{e.preventDefault();pass=el.querySelector('input').value;await refresh();};}
 async function refresh(){try{students=(await api('/api/admin/data',{token:pass})).students;render();}catch(e){login(e.message);}}
