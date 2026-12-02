@@ -1,7 +1,11 @@
 {
-  "outputDirectory": "public",
+  "installCommand": "npm install",
   "buildCommand": "npm run build",
-  "headers": [
-    {"source":"/api/*","headers":[{"key":"Cache-Control","value":"no-store, private"}]}
-  ]
+  "outputDirectory": "public",
+  "nodeVersion": "20.18.0",
+  "cloudFunctions": {
+    "nodejs": {
+      "maxDuration": 90
+    }
+  }
 }

@@ -1,2 +1,2 @@
-// 同域部署保持空字符串；仅前端部署到 Pages 时填写 HTTPS 后端地址。
-window.NATURE_API_BASE = '';
+// 同域 Cloud Functions 路由，与原设计思维平台一致。
+window.NATURE_API_BASE = "/express";

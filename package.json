@@ -1,10 +1,19 @@
 {
   "name": "nature-question",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "build": "node --check \"functions/api/[[default]].js\" && node --check lib/handler.mjs && node --check lib/ai.mjs && node --check lib/model.mjs && node --check public/app.js && node --check public/admin.js && node --check public/api.js"
+    "build": "node --check \"cloud-functions/express/[[default]].js\" && node --check lib/blob.mjs && node --check lib/bridge.mjs && node --check lib/handler.mjs && node --check lib/ai.mjs && node --check lib/model.mjs && node --check public/app.js && node --check public/admin.js && node --check public/api.js && npm test",
+    "start": "node server.js"
+  },
+  "main": "cloud-functions/express/[[default]].js",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@edgeone/pages-blob": "0.0.16",
+    "express": "^4.18.2"
   }
 }

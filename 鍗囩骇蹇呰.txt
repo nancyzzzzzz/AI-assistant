@@ -1,0 +1,8 @@
+自然小问号 V1.4（Blob 存储版）
+1. 在自然小问号 GitHub 仓库删除旧 functions 目录（旧 functions/api/[[default]].js）。
+2. 上传本压缩包内全部内容，不要上传到设计思维平台原仓库。
+3. 腾讯云安装命令 npm install；构建命令 npm run build；输出目录 public；根目录 ./。
+4. 原 Coze 环境变量和 ADMIN_PASSWORD 保留。BLOB_STORE_NAME=nature-question 可选（默认此值）。无需 KV、CLASS_CODE。
+5. 重新部署后检查 /express/api/health，应返回 version=1.4.0、storageType=blob、ok=true、storage=ready。
+6. 用教师后台的测试 A/B 测试真实 AI、保存、刷新恢复和导出，再正式上课。
+注意：旧 KV/SQLite 数据不自动迁移。不要删除旧存储；先导出已有数据。
