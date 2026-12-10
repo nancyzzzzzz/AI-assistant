@@ -1,7 +1,7 @@
 name: V2 build and tests
 on:
   push:
-    branches: [platform-upgrade-v2]
+    branches: [platform-upgrade-v2]\n  workflow_dispatch:
   pull_request:
     branches: [main]
 jobs:
