@@ -45,7 +45,7 @@ test('experimental group preserves K-W-D-L and revisions are versioned',async()=
  const data=await req('/api/admin/data',undefined,'test-secret'),student=data.students.find(a=>a.id==='N13');assert.equal(student.tasks[0].initial,'我知道植物需要阳光、水和空气。');assert.equal(student.tasks[1].initial,'不同光照下绿豆会长得一样吗？');assert.ok(student.tasks[1].finalAnswer);assert.ok(student.tasks[2].initial);assert.ok(student.tasks[3].initial);
 });
 test('teacher-only zzz can enter test mode, never via student login; clearing tests is scoped',async()=>{
- const x=await req('/api/admin/test',{id:'TEST_ZZZ',reset:true},'test-secret');assert.equal(x.state.student.name,'zzz');assert.equal(x.state.student.test,true);
+ const x=await req('/api/admin/test',{id:'TEST_ZZZ',reset:true},'test-secret');assert.equal(x.state.student.name,'zzz');assert.equal(x.state.student.test,true);const zstate=await req('/api/state',undefined,x.token);assert.equal(zstate.student.name,'zzz');
  const data=await req('/api/admin/data',undefined,'test-secret');const z=data.students.find(s=>s.id==='TEST_ZZZ');assert.ok(z);assert.equal(z.test,true);
  await req('/api/admin/clear',{scope:'tests',confirm:'wrong'},'test-secret',400);
  await req('/api/admin/clear',{scope:'tests',confirm:'CLEAR TEST DATA'},'test-secret');const after=await req('/api/admin/data',undefined,'test-secret');assert.equal(after.students.find(s=>s.id==='TEST_ZZZ').current,'EXPLORE');assert.equal(after.students.find(s=>s.id==='N13').tasks[0].initial,'我知道植物需要阳光、水和空气。');
