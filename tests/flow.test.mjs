@@ -16,7 +16,7 @@ async function login(id){return req('/api/login',{id});}
 async function explore(token){return req('/api/exploration',{category:'plants',categoryTitle:'植物世界',item:'seed',itemTitle:'种子发芽',topic:'不同光照会影响绿豆发芽吗？',knowledge:'种子需要水分和空气。'},token);}
 async function initial(token,key,text,state){return req('/api/task/'+key+'/initial',{text,revision:state?.revision},token);}
 async function chat(token,key,text){return req('/api/task/'+key+'/chat',{text,requestId:crypto.randomUUID()},token);}
-async function unlock(token,key){const raw=objects.get(ROOT+'nature_v2_student_'+token.state.student.id+'.json');const s=JSON.parse(raw),t=s.tasks.find(x=>x.key===key);t.unlockAt=new Date(Date.now()-1000).toISOString();objects.set(ROOT+'nature_v2_student_'+token.student.id+'.json',JSON.stringify(s));}
+async function unlock(token,key){const raw=objects.get(ROOT+'nature_v2_student_'+token.state.student.id+'.json');const s=JSON.parse(raw),t=s.tasks.find(x=>x.key===key);t.unlockAt=new Date(Date.now()-1000).toISOString();objects.set(ROOT+'nature_v2_student_'+token.state.student.id+'.json',JSON.stringify(s));}
 test('student roster hides every teacher test identity and normal login resumes state',async()=>{
  const roster=await req('/api/roster');assert.equal(roster.students.length,24);assert.ok(roster.students.every(s=>!s.id.startsWith('TEST_')&&s.name!=='zzz'));
  await req('/api/login',{id:'TEST_ZZZ'},undefined,400);
@@ -54,5 +54,5 @@ test('teacher-only zzz can enter test mode, never via student login; clearing te
 test('encyclopedia chat is stored and teacher exports include raw records',async()=>{
  const x=await login('N03');const q=await req('/api/exploration/chat',{text:'种子发芽需要什么？',requestId:'explore123'},x.token);assert.ok(q.answer.includes('自然小侦探'));assert.equal(q.state.exploration.messages.length,2);
  const csv=await req('/api/admin/messages.csv',undefined,'test-secret');assert.ok(csv.includes('种子发芽需要什么？'));
- const json=await req('/api/admin/export.json',undefined,'test-secret');assert.ok(json.includes('exploration'));
+ const json=await req('/api/admin/export.json',undefined,'test-secret');assert.ok(json.students.some(s=>s.id==='N03'&&s.exploration.messages.length===2));
 });
