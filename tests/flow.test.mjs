@@ -105,14 +105,16 @@ let renderNumber=0;
 async function renderResumedStudent(t,token,override){
  const elements=new Map();
  const root={innerHTML:'',addEventListener(){},querySelectorAll(){return [];},querySelector(selector){
-  if(selector==='#logout'||this.innerHTML.includes('id="'+selector.slice(1)+'"')){
+  if(this.innerHTML.includes('id="'+selector.slice(1)+'"')){
    if(!elements.has(selector))elements.set(selector,{});
    return elements.get(selector);
   }
   return null;
  }};
+ const logoutButton={};
+ const identity={innerHTML:'',querySelector(selector){return selector==='#logout'&&this.innerHTML.includes('id="logout"')?logoutButton:null;}};
  const saved={document:globalThis.document,window:globalThis.window,sessionStorage:globalThis.sessionStorage};
- Object.assign(globalThis,{document:{querySelector:id=>id==='#app'?root:{}},window:{},sessionStorage:{getItem:()=>token,setItem(){}}});
+ Object.assign(globalThis,{document:{querySelector:id=>id==='#app'?root:id==='#identity'?identity:{}},window:{},sessionStorage:{getItem:()=>token,setItem(){}}});
  const fetch=t.mock.method(globalThis,'fetch',async (path,options)=>{
   assert.equal(path,'/api/state');
   const response=await dispatch({url:path,method:options.method,headers:options.headers},env,store);
@@ -123,6 +125,8 @@ async function renderResumedStudent(t,token,override){
   const app=await import('../public/app.js?render='+ ++renderNumber);
   await app.studentAppReady;
   assert.ok(root.innerHTML,'student app rendered');
+  assert.equal(root.querySelector('#logout'),null);
+  assert.equal(typeof logoutButton.onclick,'function','logout belongs to identity header');
   return root.innerHTML;
  }finally{
   fetch.mock.restore();interval.mock.restore();
