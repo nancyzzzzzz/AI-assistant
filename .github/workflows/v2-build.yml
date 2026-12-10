@@ -1,9 +1,10 @@
 name: V2 build and tests
 on:
   push:
-    branches: [platform-upgrade-v2]\n  workflow_dispatch:
+    branches: [platform-upgrade-v2]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
