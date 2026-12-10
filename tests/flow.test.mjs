@@ -11,10 +11,19 @@ const fake={
 };
 const store=blobAdapter(fake);
 const env={AI_MODE:'mock',ADMIN_PASSWORD:'test-secret',SESSION_SECRET:'test-session-secret'};
+function cozeSse(answer){const events=[
+ ['conversation.message.delta',{id:'reply',role:'assistant',type:'answer',content_type:'text',content:'部分内容'}],
+ ['conversation.message.completed',{id:'reply',role:'assistant',type:'answer',content_type:'text',content:answer}],
+ ['conversation.message.completed',{id:'verbose',role:'assistant',type:'verbose',content_type:'text',content:'不展示'}],
+ ['conversation.chat.completed',{status:'completed'}]
+ ];return new Response(events.map(([e,d])=>'event: '+e+'\n'+'data: '+JSON.stringify(d)+'\n\n').join('')+'event: done\ndata: [DONE]\n\n',{headers:{'content-type':'text/event-stream'}});}
+
 async function req(path,data,token,status=200){const r=await dispatch({url:'/express'+path,method:data===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)},env,store);assert.equal(r.status,status,`${path}: expected ${status}, got ${r.status}`);const type=r.headers.get('content-type')||'';return type.includes('json')?r.json():r.text();}
 async function login(id){return req('/api/login',{id});}
 async function explore(token){return req('/api/exploration',{category:'plants',categoryTitle:'植物世界',item:'seed',itemTitle:'种子发芽',topic:'不同光照会影响绿豆发芽吗？',knowledge:'种子需要水分和空气。'},token);}
-async function initial(token,key,text,state){return req('/api/task/'+key+'/initial',{text,revision:state?.revision},token);}
+const makeQuestions=text=>({'预见性研究':text,'不可预测性研究':'哪些变化可能无法预测？','两者关系研究':'两者有哪些联系？'});
+const finalQuestion=(token,text,status=200)=>req('/api/task/W/final',{questions:makeQuestions(text)},token,status);
+async function initial(token,key,text,state){return req('/api/task/'+key+'/initial',{...(key==='W'?{questions:makeQuestions(text)}:{text}),revision:state?.revision},token);}
 async function chat(token,key,text){return req('/api/task/'+key+'/chat',{text,requestId:crypto.randomUUID()},token);}
 async function unlock(token,key){const raw=objects.get(ROOT+'nature_v2_student_'+token.state.student.id+'.json');const s=JSON.parse(raw),t=s.tasks.find(x=>x.key===key);t.unlockAt=new Date(Date.now()-1000).toISOString();objects.set(ROOT+'nature_v2_student_'+token.state.student.id+'.json',JSON.stringify(s));}
 test('student roster hides every teacher test identity and normal login resumes state',async()=>{
@@ -27,22 +36,22 @@ test('student roster hides every teacher test identity and normal login resumes 
 test('control group flow uses two plain stages and enforces server-side 15 minute unlock',async()=>{
  const x=await login('N02');let s=await explore(x.token);
  s=await initial(x.token,'W','光照强度会影响绿豆幼苗的生长速度吗？',s);assert.ok(s.tasks[0].startedAt);assert.ok(Date.parse(s.tasks[0].unlockAt)>Date.now());
- await req('/api/task/W/final',{text:'初步最终问题'},x.token,403);
+ await finalQuestion(x.token,'初步最终问题',403);
  s=await chat(x.token,'W','请帮我检查这个问题是否清楚');assert.ok(s.tasks[0].messages.length===2);
- await unlock(x,'W');s=await req('/api/task/W/final',{text:'光照强度会影响绿豆幼苗的生长速度吗？'},x.token);assert.equal(s.current,'D');
+ await unlock(x,'W');s=await finalQuestion(x.token,'光照强度会影响绿豆幼苗的生长速度吗？');assert.equal(s.current,'D');
  s=await initial(x.token,'D','我想比较有光和无光环境下绿豆幼苗的生长。',s);await chat(x.token,'D','怎样控制其他条件？');await unlock(x,'D');
  s=await req('/api/task/D/final',{text:'准备两组相同绿豆，分别放在有光和无光处，每天浇相同水量并测量高度。'},x.token);assert.equal(s.current,null);
- const data=await req('/api/admin/data',undefined,'test-secret');assert.equal(data.students.length,27);assert.equal(data.students.find(a=>a.id==='N02').tasks[0].finalAnswer,'光照强度会影响绿豆幼苗的生长速度吗？');
+ const data=await req('/api/admin/data',undefined,'test-secret');assert.equal(data.students.length,27);assert.equal(data.students.find(a=>a.id==='N02').tasks[0].finalQuestions['预见性研究'],'光照强度会影响绿豆幼苗的生长速度吗？');
 });
 test('experimental group preserves K-W-D-L and revisions are versioned',async()=>{
  const x=await login('N13');let s=x.state;assert.deepEqual(s.tasks.map(t=>t.key),['K','W','D','L']);assert.equal(s.tasks[0].letter,'K');
  s=await explore(x.token);s=await initial(x.token,'K','我知道植物需要阳光、水和空气。',s);assert.equal(s.current,'W');
- s=await initial(x.token,'W','不同光照下绿豆会长得一样吗？',s);await chat(x.token,'W','我怎样让问题更具体？');await unlock(x,'W');s=await req('/api/task/W/final',{text:'不同光照强度会影响绿豆幼苗两周内的高度变化吗？'},x.token);assert.equal(s.current,'D');
- s=await req('/api/task/W/revise',{},x.token);assert.equal(s.current,'W');assert.equal(s.tasks[1].finalDraft,'不同光照强度会影响绿豆幼苗两周内的高度变化吗？');
- s=await req('/api/task/W/final',{text:'不同光照强度会影响绿豆幼苗两周内的高度变化吗？'},x.token);assert.equal(s.current,'D');assert.equal(s.tasks[1].versions.length,1);
+ s=await initial(x.token,'W','不同光照下绿豆会长得一样吗？',s);await chat(x.token,'W','我怎样让问题更具体？');await unlock(x,'W');s=await finalQuestion(x.token,'不同光照强度会影响绿豆幼苗两周内的高度变化吗？');assert.equal(s.current,'D');
+ s=await req('/api/task/W/revise',{},x.token);assert.equal(s.current,'W');assert.equal(s.tasks[1].finalDraftQuestions['预见性研究'],'不同光照强度会影响绿豆幼苗两周内的高度变化吗？');
+ s=await finalQuestion(x.token,'不同光照强度会影响绿豆幼苗两周内的高度变化吗？');assert.equal(s.current,'D');assert.equal(s.tasks[1].versions.length,1);
  s=await initial(x.token,'D','我会准备两组绿豆，改变光照条件。',s);await chat(x.token,'D','怎样记录生长情况？');await unlock(x,'D');s=await req('/api/task/D/final',{text:'控制种子和水量，每天测量两组幼苗高度。'},x.token);assert.equal(s.current,'L');
  s=await initial(x.token,'L','我学会了公平比较和持续记录。',s);assert.equal(s.current,null);
- const data=await req('/api/admin/data',undefined,'test-secret'),student=data.students.find(a=>a.id==='N13');assert.equal(student.tasks[0].initial,'我知道植物需要阳光、水和空气。');assert.equal(student.tasks[1].initial,'不同光照下绿豆会长得一样吗？');assert.ok(student.tasks[1].finalAnswer);assert.ok(student.tasks[2].initial);assert.ok(student.tasks[3].initial);
+ const data=await req('/api/admin/data',undefined,'test-secret'),student=data.students.find(a=>a.id==='N13');assert.equal(student.tasks[0].initial,'我知道植物需要阳光、水和空气。');assert.equal(student.tasks[1].initialQuestions['预见性研究'],'不同光照下绿豆会长得一样吗？');assert.ok(student.tasks[1].finalAnswer);assert.ok(student.tasks[2].initial);assert.ok(student.tasks[3].initial);
 });
 test('teacher-only zzz can enter test mode, never via student login; clearing tests is scoped',async()=>{
  const x=await req('/api/admin/test',{id:'TEST_ZZZ',reset:true},'test-secret');assert.equal(x.state.student.name,'zzz');assert.equal(x.state.student.test,true);const zstate=await req('/api/state',undefined,x.token);assert.equal(zstate.student.name,'zzz');
@@ -61,7 +70,7 @@ test('Coze receives the latest confirmed question and only the current student c
  t.mock.method(globalThis,'fetch',async (url,options)=>{
   if(url.endsWith('/v3/chat')){
    calls.push(JSON.parse(options.body));
-   return Response.json({data:{id:'chat',conversation_id:'conversation',status:'completed'}});
+   return cozeSse('请说明如何记录观察结果。');
   }
   return Response.json({data:[{role:'assistant',type:'answer',content_type:'text',content:'请说明如何记录观察结果。'}]});
  });
@@ -74,16 +83,16 @@ test('Coze receives the latest confirmed question and only the current student c
  await initial(token,'K','我观察到湿纸巾上的种子会发芽。');
  await initial(token,'W','初步问题');
  await chat(token,'W','请帮我完善问题。');
- await req('/api/task/W/direction',{direction:'预见性研究'},token);
+ 
  await unlock(student,'W');
- await req('/api/task/W/final',{text:'旧版研究问题？'},token);
+ await finalQuestion(token,'旧版研究问题？');
  await initial(token,'D','准备绿豆并记录变化。');
  await chat(token,'D','旧问题的实验对话');
  assert.match(calls.at(-1).additional_messages[0].content,/旧版研究问题/);
  await req('/api/task/W/revise',{},token);
  await req('/api/task/D/chat',{text:'尝试使用未确认的问题'},token,409);
- await req('/api/task/W/direction',{direction:'两者关系研究'},token);
- await req('/api/task/W/final',{text:'水量会影响绿豆的发芽率吗？'},token);
+ 
+ await finalQuestion(token,'水量会影响绿豆的发芽率吗？');
  const updated=await chat(token,'D','如何记录发芽率？');
  const design=calls.at(-1);
  const context=design.additional_messages[0].content;
@@ -92,7 +101,7 @@ test('Coze receives the latest confirmed question and only the current student c
  }
  assert.doesNotMatch(JSON.stringify(design.additional_messages),/旧版研究问题|旧问题的实验对话|初步问题/);
  assert.equal(updated.tasks.find(task=>task.key==='D').versions.at(-1).messages[0].content,'旧问题的实验对话');
- assert.equal(design.auto_save_history,false);
+ assert.equal(design.auto_save_history,false);assert.equal(design.stream,true);
  assert.deepEqual(calls.map(call=>call.bot_id),['explorer','question','design','design']);
  assert.ok(calls.every(call=>call.user_id==='N14'));
  const otherState=await req('/api/state',undefined,other.token);
@@ -151,9 +160,9 @@ for(const [id,group] of [['N05','A'],['N15','B']]){
   await explore(token);
   if(group==='B')await initial(token,'K','已有知识');
   await initial(token,'W','未确认的初步问题');
-  await req('/api/task/W/direction',{direction:'预见性研究'},token);
+  
   await unlock(student,'W');
-  await req('/api/task/W/final',{text:'已确认的旧问题？'},token);
+  await finalQuestion(token,'已确认的旧问题？');
   const before=await renderResumedStudent(t,token);
   assertResearchPanel(before,'已确认的旧问题？','预见性研究');
   await initial(token,'D','实验初稿');
@@ -162,8 +171,8 @@ for(const [id,group] of [['N05','A'],['N15','B']]){
   await req('/api/task/W/revise',{},token);
   const revising=await renderResumedStudent(t,token);
   assert.doesNotMatch(revising,/class="panel research-question"/);
-  await req('/api/task/W/direction',{direction:'两者关系研究'},token);
-  await req('/api/task/W/final',{text:'新的问题 < 光照？'},token);
+  
+  await finalQuestion(token,'新的问题 < 光照？');
   await unlock(student,'D');
   const resumed=await login(id);
   assert.equal(resumed.state.current,'D');
@@ -177,3 +186,81 @@ for(const [id,group] of [['N05','A'],['N15','B']]){
   assert.doesNotMatch(fallback,/不能显示的草稿|研究对象|研究方向|种子发芽/);
  });
 }
+ 
+test('all three question fields are mandatory; drafts, revision and design context survive resume',async t=>{
+ const x=await login('N06'),token=x.token;
+ let s=await explore(token);
+ const draft={'预见性研究':'能否预测蚯蚓出现？','不可预测性研究':'','两者关系研究':'规律与变化有关吗？'};
+ await req('/api/task/W/initial',{questions:draft},token,400);
+ await req('/api/task/W/draft',{field:'initial',questions:draft},token);
+ s=(await login('N06')).state;assert.deepEqual(s.tasks[0].initialDraftQuestions,draft);
+ const questions={...draft,'不可预测性研究':'哪些活动难预测？'};
+ s=await req('/api/task/W/initial',{questions},token);
+ assert.deepEqual(s.tasks[0].initialQuestions,questions);
+ await req('/api/task/W/direction',{direction:'预见性研究'},token,409);
+ await unlock(x,'W');
+ await req('/api/task/W/final',{questions:draft},token,400);
+ await req('/api/task/W/draft',{field:'final',questions},token);
+ const html=await renderResumedStudent(t,token);
+ for(let i=0;i<3;i++)assert.match(html,new RegExp('id="final-input-'+i+'"'));
+ assert.doesNotMatch(html,/选择研究方向|data-direction/);
+ s=await req('/api/task/W/final',{questions},token);
+ assert.deepEqual(s.tasks[0].finalQuestions,questions);
+ const design=await renderResumedStudent(t,token);
+ for(const question of Object.values(questions))assert.ok(design.includes(question));
+ s=await req('/api/task/W/revise',{},token);
+ assert.deepEqual(s.tasks[0].finalDraftQuestions,questions);
+ await req('/api/task/W/final',{questions:{...questions,'两者关系研究':'规律与偶然如何联系？'}},token);
+ const resumed=(await login('N06')).state;
+ assert.equal(resumed.tasks[0].finalQuestions['两者关系研究'],'规律与偶然如何联系？');
+});
+test('returning to topic without changes preserves progress; a changed topic archives earlier work',async()=>{
+ const x=await login('N07'),token=x.token;
+ await explore(token);await initial(token,'W','旧主题问题');await unlock(x,'W');await finalQuestion(token,'旧主题确认问题');
+ const before=await req('/api/state',undefined,token);
+ const saved={category:before.exploration.category,categoryTitle:before.exploration.categoryTitle,item:before.exploration.item,itemTitle:before.exploration.itemTitle,topic:before.exploration.topic,knowledge:before.exploration.knowledge,revise:true};
+ const same=await req('/api/exploration',saved,token);assert.equal(same.current,'D');assert.equal(same.revision,before.revision);
+ const changed=await req('/api/exploration',{...saved,topic:'蚯蚓',category:'animals',categoryTitle:'动物世界',item:'earthworm',itemTitle:'蚯蚓'},token);
+ assert.equal(changed.current,'W');assert.equal(changed.tasks[0].finalAnswer,null);
+ assert.equal(changed.tasks[0].versions.at(-1).finalQuestions['预见性研究'],'旧主题确认问题');
+ assert.equal(changed.exploration.versions.at(-1).topic,before.exploration.topic);
+ assert.equal((await login('N07')).state.exploration.topic,'蚯蚓');
+});
+test('AI provider failure is saved, exposed, and a later retry can receive a genuine answer',async t=>{
+ const x=await login('N08'),token=x.token;
+ Object.assign(env,{AI_MODE:'coze',COZE_TOKEN:'stub',COZE_BOT_EXPLORER:'explorer',COZE_BOT_QUESTION:'question',COZE_BOT_DESIGN:'design'});
+ t.after(()=>{env.AI_MODE='mock';});
+ let failing=true;
+ t.mock.method(globalThis,'fetch',async (url)=>{
+  if(failing)return Response.json({code:401},{status:401});
+  if(url.endsWith('/v3/chat'))return cozeSse('真实测试回复');
+  return Response.json({data:[{role:'assistant',type:'answer',content_type:'text',content:'真实测试回复'}]});
+ });
+ const first=await req('/api/exploration/chat',{text:'蚯蚓在哪里生活？'},token);
+ assert.match(first.chatError,/401/);assert.equal(first.state.exploration.messages[0].status,'failed');
+ failing=false;const retry=await req('/api/exploration/chat',{text:'蚯蚓在哪里生活？'},token);
+ assert.equal(retry.answer,'真实测试回复');
+ await explore(token);await initial(token,'W','蚯蚓活动规律');
+ failing=true;const stage=await chat(token,'W','请检查我的问题');
+ assert.match(stage.chatError,/401/);assert.equal(stage.tasks[0].messages.at(-1).status,'failed');
+ failing=false;const answer=await chat(token,'W','请检查我的问题');
+ assert.equal(answer.tasks[0].messages.at(-1).content,'真实测试回复');
+});
+test('every catalogue category has at least six distinct, corresponding local illustrations',async()=>{
+ const {natureCatalog}=await import('../public/nature-content.js');
+ assert.ok(natureCatalog.find(c=>c.id==='animals').items.length>=10);
+ for(const category of natureCatalog){assert.ok(category.items.length>=6);assert.equal(new Set(category.items.map(i=>i.id)).size,category.items.length);for(const item of category.items){assert.match(item.image,/^data:image\/svg\+xml/);assert.ok(decodeURIComponent(item.image).includes(item.title));}}
+});
+test('teacher can check the three bots without writing student records',async t=>{
+ const before=objects.size;
+ await req('/api/admin/ai-check',{},'wrong',401);
+ Object.assign(env,{AI_MODE:'coze',COZE_TOKEN:'stub',COZE_BOT_EXPLORER:'explorer',COZE_BOT_QUESTION:'question',COZE_BOT_DESIGN:'design'});
+ t.after(()=>{env.AI_MODE='mock';});
+ const calls=[];
+ t.mock.method(globalThis,'fetch',async (url,options)=>{const b=JSON.parse(options.body);calls.push(b);return cozeSse('测试回复');});
+ const diagnostic=await req('/api/admin/ai-check',{},'test-secret');
+ assert.equal(diagnostic.mode,'live');assert.deepEqual(diagnostic.results.map(r=>r.ok),[true,true,true]);
+ assert.ok(calls.every(c=>c.stream&&c.auto_save_history===false&&c.user_id==='teacher-diagnostic'));
+ assert.deepEqual(calls.map(c=>c.bot_id),['explorer','question','design']);
+ assert.equal(objects.size,before);
+});

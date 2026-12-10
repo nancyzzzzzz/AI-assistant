@@ -37,3 +37,35 @@
 .research-question dd{margin:4px 0 0;font-weight:650;overflow-wrap:anywhere}
 .research-question .research-guidance{margin-bottom:0;color:#37684e}
 @media(max-width:650px){.research-question{padding:16px}.research-question-text{font-size:18px}}
+/* Compact teaching layout; long content scrolls only inside the relevant panel. */
+.chat-form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:stretch;padding:9px}
+.chat-form textarea{height:58px;min-height:58px;padding:9px;resize:none;line-height:1.3}
+.chat-form .voice-btn,.chat-form .send{display:flex;justify-content:center;align-items:center;white-space:nowrap;margin:0;height:58px;padding:8px 11px;font-size:13px}
+.chat-failed{display:block;color:#a34432;background:#fff0e8;padding:7px 9px;border-radius:8px;font-size:12px;line-height:1.5}
+.study-page{padding-top:12px;padding-bottom:10px;min-height:0;display:flex;flex-direction:column;gap:7px}
+.study-page .compact-intro{margin:0;gap:10px}.study-page .intro h1{font-size:22px;margin:0}.study-page .intro p{margin:2px 0}
+.study-page .steps{margin:0;gap:8px}.study-page .step{padding:7px 10px;border-radius:11px}.study-page .step-num{height:28px;width:28px}
+.study-nav{display:flex;justify-content:space-between;flex-wrap:wrap}.study-nav .subtle,.topic-return .subtle{padding:3px 5px}
+.study-page .task-banner{margin:0}.study-page .task-head{padding:9px 13px;gap:11px}.study-page .task-icon{width:33px;height:33px;font-size:19px}.study-page .task-head h2{font-size:19px;margin:0}.study-page .task-head p{font-size:13px;margin:2px 0}
+.study-page .timer-card{margin:0;padding:6px 12px}.study-page .timer-card strong{font-size:22px}.study-page .timer-card small{margin:0}
+.study-page .research-question{margin:0;padding:9px 12px}.study-page .research-question h2{margin:0;font-size:15px}.study-page .research-question p{margin:3px 0;font-size:13px}.study-page .research-question-text{font-size:14px}
+.research-meta{display:flex;gap:12px;margin:3px 0!important}.research-meta dd{font-size:12px;margin:0}.research-meta dt{font-size:11px}
+.question-list{display:grid;gap:8px;margin:0!important}.question-list div{min-width:0}.question-list dt{font-weight:700;color:#266b53;font-size:13px}.question-list dd{margin:2px 0 0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.research-question .question-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 15px}.research-question .question-list dd{max-height:65px;overflow:auto}
+.study-page .workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1.1fr);align-items:stretch;gap:10px;flex:1;min-height:0}
+.study-page .pane{display:flex;flex-direction:column;min-height:0;min-width:0}
+.study-page .pane-head{padding:9px 11px;min-height:54px;flex:none}.study-page .pane-head h3{font-size:14px}.study-page .pane-head small{font-size:11px}
+.study-page .original-text{flex:1;min-height:0;max-height:none;overflow:auto;padding:12px;font-size:14px}.study-page .note{margin:0 10px 10px;padding:8px;font-size:12px}
+.study-page .messages{flex:1;min-height:0;height:auto;overflow:auto;padding:10px;gap:10px}.study-page .bubble{font-size:14px;padding:8px 10px}
+.study-page .summary-form,.study-page .locked-summary{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px}
+.study-page .locked-summary{justify-content:center}.study-page .summary-form>.primary{margin-top:auto;flex:none;padding:9px}
+.question-fields{display:grid;gap:8px}.question-field{min-width:0;display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 6px}.question-field label{font-size:13px;margin:0;color:#266b53}.question-field textarea{grid-column:1/-1;grid-row:2;min-height:56px!important;height:clamp(56px,9vh,95px);font-size:14px;padding:6px 9px;margin:0!important;line-height:1.4;resize:vertical}.question-field .voice-btn{grid-column:2;grid-row:1;font-size:11px;margin:0;padding:3px 6px}
+.study-page .solo{width:100%;max-width:none}.study-page .solo-body{padding:14px}.study-page .solo-body>.question-fields{grid-template-columns:repeat(3,minmax(0,1fr))}.study-page .solo-body>.question-fields textarea{height:140px}.study-page .solo-body>textarea{min-height:120px;height:180px}
+.study-page .methods-panel{margin:0;padding:5px 8px}.study-page .methods-toggle{padding:7px 9px;font-size:13px}.study-page #methods-content:not([hidden]){max-height:35vh;overflow:auto}
+.explore-page .intro{margin:8px 0}.explore-page .nature-grid{grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0}.explore-page .nature-card{min-height:0;padding:10px;gap:5px}.explore-page .nature-card img{height:90px;object-fit:contain}.explore-page .nature-card b{font-size:15px}.explore-page .nature-card small{font-size:11px}
+.explore-page .encyclopedia-layout{align-items:stretch;gap:12px}.explore-page .encyclopedia,.explore-page .explorer-chat{display:flex;flex-direction:column;min-height:0;position:static}.explore-page .ency-image{height:120px;object-fit:contain;background:#eef5ed;flex:none}.explore-page .ency-body{padding:14px;overflow:auto;min-height:0;flex:1}.explore-page .ency-body h1{font-size:25px;margin:3px 0}.explore-page .ency-body h3{margin:10px 0 4px}.explore-page .ency-body p,.explore-page .ency-body li{font-size:14px;line-height:1.5}.explore-page .topic-submit{margin:8px 0 0;padding:10px;flex:none}.explore-page .topic-submit textarea{min-height:50px;height:50px;margin:3px 0;resize:none}.explore-page .topic-submit .primary{padding:8px;margin:3px 0}.explore-page .topic-submit p{margin:2px 0}.explore-page .explorer-messages{flex:1;min-height:0;height:auto;overflow:auto}
+@media(min-width:1000px) and (min-height:680px){.study-page{height:calc(100dvh - 78px)}.study-page .workspace{min-height:270px}.study-page .solo{flex:1;overflow:auto}.explore-page .encyclopedia-layout{height:calc(100dvh - 165px);min-height:400px}.explore-page .encyclopedia-layout .topic-submit{margin:0 12px 12px}}
+@media(max-width:999px),(max-height:679px){.study-page .workspace{grid-template-columns:1fr;min-height:auto}.study-page .pane{min-height:250px}.study-page .messages,.explore-page .explorer-messages{min-height:280px;max-height:45vh}.study-page .solo-body>.question-fields,.research-question .question-list{grid-template-columns:1fr}.study-page .summary-form{overflow:visible}.explore-page .encyclopedia-layout{grid-template-columns:1fr}}
+.research-question .question-list{display:grid}
+.study-page .research-question-text{max-height:110px;overflow:auto}
+@media(max-width:420px){.chat-form{grid-template-columns:minmax(0,1fr) auto;gap:5px}.chat-form textarea{grid-column:1/-1}.chat-form .voice-btn,.chat-form .send{height:38px}}
