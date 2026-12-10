@@ -120,9 +120,8 @@ async function renderResumedStudent(t,token,override){
  });
  const interval=t.mock.method(globalThis,'setInterval',()=>0);
  try{
-  await import('../public/app.js?render='+ ++renderNumber);
-  // The app starts an asynchronous state fetch on import.
-  for(let i=0;i<100&&!root.innerHTML;i++)await new Promise(resolve=>setImmediate(resolve));
+  const app=await import('../public/app.js?render='+ ++renderNumber);
+  await app.studentAppReady;
   assert.ok(root.innerHTML,'student app rendered');
   return root.innerHTML;
  }finally{
