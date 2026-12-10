@@ -27,3 +27,13 @@
 .back-stage{margin:18px 0}.danger-btn{background:#a83e38;color:#fff;border-radius:10px;padding:12px 16px;font-weight:700}
 @media(max-width:950px){.nature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.encyclopedia-layout{grid-template-columns:1fr}.explorer-chat{position:static}.explorer-messages{height:300px}}
 @media(max-width:650px){.nature-grid{gap:10px}.nature-card{padding:12px;min-height:150px}.nature-card b{font-size:15px}.nature-card img{height:95px}.ency-image{height:190px}.ency-body{padding:18px}.ency-body h1{font-size:26px}.timer-card{padding:13px}.timer-card strong{font-size:26px}.method-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.method-detail{grid-template-columns:1fr}.method-detail>img{height:170px}.direction-row{align-items:flex-start}.direction-row>b{width:100%}}
+.research-question{margin:12px 0 20px;padding:20px 24px;border-left:4px solid #529b73;background:#f6fbf6}
+.research-question h2{margin:0 0 10px;font-size:19px;color:#266b53}
+.research-question p{line-height:1.7;margin:8px 0;overflow-wrap:anywhere}
+.research-question-text{font-size:21px;font-weight:700;white-space:pre-wrap}
+.research-question dl{display:flex;flex-wrap:wrap;gap:12px 32px;margin:14px 0}
+.research-question dl>div{min-width:0}
+.research-question dt{font-size:13px;color:var(--muted)}
+.research-question dd{margin:4px 0 0;font-weight:650;overflow-wrap:anywhere}
+.research-question .research-guidance{margin-bottom:0;color:#37684e}
+@media(max-width:650px){.research-question{padding:16px}.research-question-text{font-size:18px}}

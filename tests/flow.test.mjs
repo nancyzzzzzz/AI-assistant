@@ -99,3 +99,78 @@ test('Coze receives the latest confirmed question and only the current student c
  assert.equal(otherState.current,'EXPLORE');
  assert.ok(otherState.tasks.every(task=>task.messages.length===0));
 });
+
+// Exercise the actual student app's rendering from the saved API state.
+let renderNumber=0;
+async function renderResumedStudent(t,token,override){
+ const elements=new Map();
+ const root={innerHTML:'',addEventListener(){},querySelectorAll(){return [];},querySelector(selector){
+  if(selector==='#logout'||this.innerHTML.includes('id="'+selector.slice(1)+'"')){
+   if(!elements.has(selector))elements.set(selector,{});
+   return elements.get(selector);
+  }
+  return null;
+ }};
+ const saved={document:globalThis.document,window:globalThis.window,sessionStorage:globalThis.sessionStorage};
+ Object.assign(globalThis,{document:{querySelector:id=>id==='#app'?root:{}},window:{},sessionStorage:{getItem:()=>token,setItem(){}}});
+ const fetch=t.mock.method(globalThis,'fetch',async (path,options)=>{
+  assert.equal(path,'/api/state');
+  const response=await dispatch({url:path,method:options.method,headers:options.headers},env,store);
+  return override?Response.json(override(await response.json())):response;
+ });
+ const interval=t.mock.method(globalThis,'setInterval',()=>0);
+ try{
+  await import('../public/app.js?render='+ ++renderNumber);
+  // The app starts an asynchronous state fetch on import.
+  for(let i=0;i<100&&!root.innerHTML;i++)await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(root.innerHTML,'student app rendered');
+  return root.innerHTML;
+ }finally{
+  fetch.mock.restore();interval.mock.restore();
+  for(const [key,value] of Object.entries(saved)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}
+ }
+}
+function assertResearchPanel(html,question,direction){
+ const panel=html.match(/<section class="panel research-question"[\s\S]*?<\/section>/)?.[0];
+ assert.ok(panel,'research panel is rendered');
+ assert.ok(panel.includes(question),panel);
+ assert.ok(panel.includes('种子发芽'),panel);
+ assert.ok(panel.includes(direction),panel);
+ assert.match(panel,/请围绕这个研究问题设计实验/);
+ assert.doesNotMatch(panel,/<(?:textarea|input|button)\b/);
+ assert.match(html,/data-revise="W">← 返回上一阶段修改/);
+ assert.ok(html.indexOf(panel)<html.indexOf('class="panel solo"')||html.indexOf(panel)<html.indexOf('class="panel task-banner"'));
+ return panel;
+}
+for(const [id,group] of [['N05','A'],['N15','B']]){
+ test('design research panel for group '+group+' follows confirmation, revision and login resume',async t=>{
+  const student=await login(id),token=student.token;
+  await explore(token);
+  if(group==='B')await initial(token,'K','已有知识');
+  await initial(token,'W','未确认的初步问题');
+  await req('/api/task/W/direction',{direction:'预见性研究'},token);
+  await unlock(student,'W');
+  await req('/api/task/W/final',{text:'已确认的旧问题？'},token);
+  const before=await renderResumedStudent(t,token);
+  assertResearchPanel(before,'已确认的旧问题？','预见性研究');
+  await initial(token,'D','实验初稿');
+  const during=await renderResumedStudent(t,token);
+  assertResearchPanel(during,'已确认的旧问题？','预见性研究');
+  await req('/api/task/W/revise',{},token);
+  const revising=await renderResumedStudent(t,token);
+  assert.doesNotMatch(revising,/class="panel research-question"/);
+  await req('/api/task/W/direction',{direction:'两者关系研究'},token);
+  await req('/api/task/W/final',{text:'新的问题 < 光照？'},token);
+  await unlock(student,'D');
+  const resumed=await login(id);
+  assert.equal(resumed.state.current,'D');
+  const panel=assertResearchPanel(await renderResumedStudent(t,resumed.token),'新的问题 &lt; 光照？','两者关系研究');
+  assert.doesNotMatch(panel,/已确认的旧问题|未确认的初步问题/);
+  const missing=await renderResumedStudent(t,resumed.token,s=>{
+   const w=s.tasks.find(x=>x.key==='W');w.finalAnswer=null;w.finalDraft='不能显示的草稿';return s;
+  });
+  const fallback=missing.match(/<section class="panel research-question"[\s\S]*?<\/section>/)?.[0];
+  assert.match(fallback,/请先完成上一阶段并确认最终研究问题/);
+  assert.doesNotMatch(fallback,/不能显示的草稿|研究对象|研究方向|种子发芽/);
+ });
+}
