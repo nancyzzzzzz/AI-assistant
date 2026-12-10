@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests",
     "build": "node --check \"cloud-functions/express/[[default]].js\" && node --check lib/blob.mjs && node --check lib/bridge.mjs && node --check lib/handler.mjs && node --check lib/ai.mjs && node --check lib/model.mjs && node --check lib/nature-content.mjs && node --check public/app.js && node --check public/admin.js && node --check public/api.js && node --check public/nature-content.js && npm test",
     "start": "node server.js"
   },

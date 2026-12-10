@@ -56,3 +56,46 @@ test('encyclopedia chat is stored and teacher exports include raw records',async
  const csv=await req('/api/admin/messages.csv',undefined,'test-secret');assert.ok(csv.includes('种子发芽需要什么？'));
  const json=await req('/api/admin/export.json',undefined,'test-secret');assert.ok(json.students.some(s=>s.id==='N03'&&s.exploration.messages.length===2));
 });
+test('Coze receives the latest confirmed question and only the current student context',async t=>{
+ const calls=[];
+ t.mock.method(globalThis,'fetch',async (url,options)=>{
+  if(url.endsWith('/v3/chat')){
+   calls.push(JSON.parse(options.body));
+   return Response.json({data:{id:'chat',conversation_id:'conversation',status:'completed'}});
+  }
+  return Response.json({data:[{role:'assistant',type:'answer',content_type:'text',content:'请说明如何记录观察结果。'}]});
+ });
+ Object.assign(env,{AI_MODE:'coze',COZE_TOKEN:'stub',COZE_BOT_EXPLORER:'explorer',COZE_BOT_QUESTION:'question',COZE_BOT_DESIGN:'design'});
+ t.after(()=>{env.AI_MODE='mock';});
+ const student=await login('N14'),other=await login('N04');
+ const token=student.token;
+ await req('/api/exploration/chat',{text:'种子需要什么？'},token);
+ await explore(token);
+ await initial(token,'K','我观察到湿纸巾上的种子会发芽。');
+ await initial(token,'W','初步问题');
+ await chat(token,'W','请帮我完善问题。');
+ await req('/api/task/W/direction',{direction:'预见性研究'},token);
+ await unlock(student,'W');
+ await req('/api/task/W/final',{text:'旧版研究问题？'},token);
+ await initial(token,'D','准备绿豆并记录变化。');
+ await chat(token,'D','旧问题的实验对话');
+ assert.match(calls.at(-1).additional_messages[0].content,/旧版研究问题/);
+ await req('/api/task/W/revise',{},token);
+ await req('/api/task/D/chat',{text:'尝试使用未确认的问题'},token,409);
+ await req('/api/task/W/direction',{direction:'两者关系研究'},token);
+ await req('/api/task/W/final',{text:'水量会影响绿豆的发芽率吗？'},token);
+ const updated=await chat(token,'D','如何记录发芽率？');
+ const design=calls.at(-1);
+ const context=design.additional_messages[0].content;
+ for(const value of ['水量会影响绿豆的发芽率吗？','两者关系研究','种子发芽','种子需要水分和空气','我观察到湿纸巾上的种子会发芽']){
+  assert.ok(context.includes(value),value);
+ }
+ assert.doesNotMatch(JSON.stringify(design.additional_messages),/旧版研究问题|旧问题的实验对话|初步问题/);
+ assert.equal(updated.tasks.find(task=>task.key==='D').versions.at(-1).messages[0].content,'旧问题的实验对话');
+ assert.equal(design.auto_save_history,false);
+ assert.deepEqual(calls.map(call=>call.bot_id),['explorer','question','design','design']);
+ assert.ok(calls.every(call=>call.user_id==='N14'));
+ const otherState=await req('/api/state',undefined,other.token);
+ assert.equal(otherState.current,'EXPLORE');
+ assert.ok(otherState.tasks.every(task=>task.messages.length===0));
+});
