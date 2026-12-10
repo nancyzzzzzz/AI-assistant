@@ -3,7 +3,7 @@ import {natureCatalog,experimentMethods} from './nature-content.js?v=2.0.0';
 const root=document.querySelector('#app'),identity=document.querySelector('#identity'),toast=document.querySelector('#toast');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let token=sessionStorage.getItem('nature-token')||'',state=null,busy=false,selectedCategory=null,selectedItem=null,activeMethod=null,timerId=null,saveTimer=null;
-const post=(path,data)=>api(path,{method:'POST',data,token});
+const post=(path,data)=>api(path,{method:'POST',data:{...data,...(state&&typeof state.revision==='number'?{revision:state.revision}:{})},token});
 function notify(s){toast.textContent=s;toast.classList.add('visible');setTimeout(()=>toast.classList.remove('visible'),3800);}
 function voiceButton(id){return `<button type="button" class="voice-btn" data-voice="${id}" title="语音输入">🎙️ 语音输入</button>`;}
 function wireVoice(){root.querySelectorAll('[data-voice]').forEach(b=>b.onclick=()=>{const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){notify('当前浏览器暂不支持语音输入，请使用 Chrome 或 Edge。');return;}const target=root.querySelector('#'+b.dataset.voice);if(!target)return;const rec=new Speech();rec.lang='zh-CN';rec.interimResults=false;rec.onresult=e=>{target.value+=(target.value?'':'')+e.results[0][0].transcript;target.dispatchEvent(new Event('input',{bubbles:true}));};rec.onerror=()=>notify('语音识别未成功，请检查麦克风权限。');rec.start();});}
