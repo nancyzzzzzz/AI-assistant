@@ -16,7 +16,7 @@ async function login(id){return req('/api/login',{id});}
 async function explore(token){return req('/api/exploration',{category:'plants',categoryTitle:'植物世界',item:'seed',itemTitle:'种子发芽',topic:'不同光照会影响绿豆发芽吗？',knowledge:'种子需要水分和空气。'},token);}
 async function initial(token,key,text,state){return req('/api/task/'+key+'/initial',{text,revision:state?.revision},token);}
 async function chat(token,key,text){return req('/api/task/'+key+'/chat',{text,requestId:crypto.randomUUID()},token);}
-async function unlock(token,key){const raw=objects.get(ROOT+'nature_v2_student_'+token.student.id+'.json');const s=JSON.parse(raw),t=s.tasks.find(x=>x.key===key);t.unlockAt=new Date(Date.now()-1000).toISOString();objects.set(ROOT+'nature_v2_student_'+token.student.id+'.json',JSON.stringify(s));}
+async function unlock(token,key){const raw=objects.get(ROOT+'nature_v2_student_'+token.state.student.id+'.json');const s=JSON.parse(raw),t=s.tasks.find(x=>x.key===key);t.unlockAt=new Date(Date.now()-1000).toISOString();objects.set(ROOT+'nature_v2_student_'+token.student.id+'.json',JSON.stringify(s));}
 test('student roster hides every teacher test identity and normal login resumes state',async()=>{
  const roster=await req('/api/roster');assert.equal(roster.students.length,24);assert.ok(roster.students.every(s=>!s.id.startsWith('TEST_')&&s.name!=='zzz'));
  await req('/api/login',{id:'TEST_ZZZ'},undefined,400);
