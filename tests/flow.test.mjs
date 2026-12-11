@@ -348,7 +348,7 @@ test('two groups confirm both final summaries, persist raw and organized answers
   s=await req('/api/task/D/summary',{text:'就是先观察然后记下来'},token);let d=s.tasks.find(v=>v.key==='D');assert.equal(s.current,'D');assert.equal(d.pendingReview.summary.text,'整理后的实验步骤');const first=d.pendingReview.id;s=await req('/api/task/D/summary',{text:d.pendingReview.original.text},token);d=s.tasks.find(v=>v.key==='D');assert.notEqual(d.pendingReview.id,first);assert.equal(d.reviewAttempts.length,2);await req('/api/task/D/confirm-summary',{reviewId:first},token,409);
   s=await req('/api/task/D/confirm-summary',{reviewId:d.pendingReview.id},token);d=s.tasks.find(v=>v.key==='D');assert.equal(d.finalAnswer,'整理后的实验步骤');assert.equal(d.finalReview.original.text,'就是先观察然后记下来');assert.equal(s.current,group==='A'?null:'L');
  }
- assert.ok(calls.every(c=>c.url==='https://summary.example/v1/chat/completions'&&c.model==='general-model'&&!c.bot_id));assert.ok(calls.some(c=>c.messages[0].content.includes('不得改写为研究问题列表')));
+ assert.ok(calls.every(c=>c.url==='https://summary.example/v1/chat/completions'&&c.model==='general-model'&&!c.bot_id));assert.ok(calls.some(c=>c.messages[0].content.includes('不得改写为研究问题列表')&&c.messages[0].content.includes('将后面补充的内容归入相应段落')&&c.messages[0].content.includes('段落间用空行分隔')&&c.messages[0].content.includes('不擅自确定顺序')));
  const exported=await req('/api/admin/export.json',undefined,'test-secret');assert.ok(exported.students.find(s=>s.id==='N17').tasks.find(v=>v.key==='D').finalReview);
  const csv=await req('/api/admin/tasks.csv',undefined,'test-secret');assert.match(csv,/学生最终原文/);assert.match(csv,/整理后的实验步骤/);
 });
