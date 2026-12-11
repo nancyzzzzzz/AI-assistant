@@ -136,3 +136,29 @@
 .explore-page .custom-topic .topic-submit label{font-size:22px}
 .explore-page .custom-topic .topic-submit textarea{height:auto;min-height:180px;flex:1;font-size:19px;padding:14px}
 @media(max-width:650px){.methods-fullscreen .method-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.methods-fullscreen .method-detail{grid-template-columns:1fr}}
+/* Spacious and consistently aligned classroom cards. */
+.study-page .workspace{gap:16px}.study-page .study-overview{gap:10px}
+.study-page .step{margin:0}.study-page .locked-questions{justify-content:flex-start;align-items:stretch;text-align:left;gap:8px}
+.locked-questions h4,.locked-questions p{margin:0;font-size:13px;color:#708078}
+.locked-questions .question-fields{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0}
+.locked-questions .question-field{flex:1;min-height:76px;grid-template-rows:auto minmax(0,1fr)}
+.locked-questions .question-field textarea{height:100%;background:#eef1ef;color:#7a857d;border-color:#dce1dc;resize:none;cursor:not-allowed}
+.locked-questions .question-field label{color:#67776c}.field-lock{font-size:12px;color:#748278;grid-column:2;grid-row:1}
+.research-question .question-list>div{border:1px solid #d6e7da;border-radius:9px;padding:6px 10px;background:#fff}
+.original-text .question-list>div{border:1px solid #e0ebe2;border-radius:10px;padding:9px 12px;background:#f7fbf7}
+.study-page .question-fields{gap:12px}.study-page .summary-form{gap:10px}.study-page .solo-body{gap:14px}
+.voice-btn.recording{background:#fff0e7;color:#a1432b;border-color:#e6a98c;font-weight:700}
+.study-page #methods-content:not([hidden]){max-height:none!important;width:100vw;height:100dvh;inset:0;overflow:auto;z-index:1000}
+.methods-fullscreen .methods-inner{min-height:0}.methods-fullscreen .method-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;flex:none}
+.methods-fullscreen .method-card{min-height:clamp(145px,20vh,260px);padding:18px;gap:10px}
+.methods-fullscreen .method-card img{height:clamp(80px,13vh,150px)}.methods-fullscreen .method-card b{font-size:clamp(20px,2vw,29px)}.methods-fullscreen .method-card small{font-size:16px}
+.methods-fullscreen .method-detail{margin-top:8px;padding:24px;grid-template-columns: minmax(160px,22%) 1fr}
+.methods-fullscreen .method-detail h3{font-size:25px}.methods-fullscreen .method-detail p,.methods-fullscreen .method-detail li{font-size:19px}
+@media(min-width:1000px) and (min-height:680px){
+ .study-page{--study-gap:16px}
+ #app.study-page,#app.explore-page{gap:11px;padding-top:15px;padding-bottom:44px}
+ .study-page .workspace,.study-page .study-progressline,.study-page .task-toolbar{gap:var(--study-gap)}
+ .study-page .solo-body>.question-fields{gap:18px}
+ .explore-page .nature-grid{gap:20px}
+}
+@media(max-width:650px){.methods-fullscreen .method-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.methods-fullscreen .method-detail{grid-template-columns:1fr}}

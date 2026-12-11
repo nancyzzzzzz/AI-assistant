@@ -62,7 +62,7 @@ test('only teacher test A and B remain active; legacy zzz is disabled without de
  await req('/api/admin/clear',{scope:'all',confirm:'CLEAR ALL DATA'},'not-teacher',401);
 });
 test('encyclopedia chat is stored and teacher exports include raw records',async()=>{
- const x=await login('N03');const q=await req('/api/exploration/chat',{text:'种子发芽需要什么？',requestId:'explore123'},x.token);assert.ok(q.answer.includes('自然小侦探'));assert.equal(q.state.exploration.messages.length,2);
+ const x=await login('N03');const q=await req('/api/exploration/chat',{text:'种子发芽需要什么？',requestId:'explore123'},x.token);assert.ok(q.answer.includes('自然小问号'));assert.equal(q.state.exploration.messages.length,2);
  const csv=await req('/api/admin/messages.csv',undefined,'test-secret');assert.ok(csv.includes('种子发芽需要什么？'));
  const json=await req('/api/admin/export.json',undefined,'test-secret');assert.ok(json.students.some(s=>s.id==='N03'&&s.exploration.messages.length===2));
 });
@@ -175,7 +175,7 @@ for(const [id,group] of [['N05','A'],['N15','B']]){
   assertResearchPanel(during,'已确认的旧问题？','预见性研究');assert.match(during,/id="methods-toggle"/);
   await req('/api/task/W/revise',{},token);
   const revising=await renderResumedStudent(t,token);
-  assert.doesNotMatch(revising,/class="panel research-question"/);assert.match(revising,/最终成果暂时锁定/);
+  assert.doesNotMatch(revising,/class="panel research-question"/);assert.match(revising,/最终成果暂时锁定/);for(let i=0;i<3;i++)assert.match(revising,new RegExp('id="locked-final-'+i+'"[^>]*disabled'));
   
   await finalQuestion(token,'新的问题 < 光照？',403);await unlock(student,'W');await finalQuestion(token,'新的问题 < 光照？');
   await unlock(student,'D');
@@ -316,5 +316,17 @@ test('experiment methods open and close without discarding the initial design in
   click('#methods-toggle');assert.equal(root.querySelector('#methods-content').hidden,false);
   click('[data-method]',{dataset:{method:'control'}});assert.match(root.querySelector('#method-detail').innerHTML,/举个例子/);
   click('#methods-close');assert.equal(root.querySelector('#methods-content').hidden,true);assert.equal(root.querySelector('#stage-initial').value,'尚未提交的设计');
+ });
+});
+test('voice input is continuous, resumes after silence and stops on user click',async t=>{
+ const x=await login('N16');await explore(x.token);
+ await renderResumedStudent(t,x.token,undefined,root=>{
+  let rec;window.SpeechRecognition=class{constructor(){rec=this;this.starts=0;this.stops=0;}start(){this.starts++;}stop(){this.stops++;}};
+  const button=root.querySelectorAll('[data-voice]')[0],input=root.querySelector('#'+button.dataset.voice);
+  input.value='';input.dispatchEvent=()=>{};
+  button.onclick();assert.equal(rec.continuous,true);assert.equal(rec.starts,1);assert.match(button.textContent,/结束语音/);
+  rec.onerror({error:'no-speech'});rec.onend();assert.equal(rec.starts,2);
+  rec.onresult({resultIndex:0,results:[[{transcript:'观察'}],[{transcript:'植物'}]]});assert.equal(input.value,'观察植物');
+  button.onclick();assert.equal(rec.stops,1);rec.onend();assert.equal(rec.starts,2);assert.match(button.textContent,/语音输入/);
  });
 });
