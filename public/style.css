@@ -162,3 +162,25 @@
  .explore-page .nature-grid{gap:20px}
 }
 @media(max-width:650px){.methods-fullscreen .method-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.methods-fullscreen .method-detail{grid-template-columns:1fr}}
+/* Prioritize the three main panels by keeping the reference strip concise. */
+@media(min-width:1000px) and (min-height:680px){
+ #app.study-page{gap:6px;padding-top:7px;padding-bottom:40px}
+ .study-page .study-overview{gap:5px}.study-page .study-topline{min-height:30px}
+ .study-page .study-progressline .step{min-height:34px;padding:3px 8px}
+ .study-page .task-toolbar .task-head{min-height:34px;padding:4px 9px}
+ .study-page .task-toolbar .timer-card{padding:4px 9px}
+ .study-page .research-question{padding:5px 10px;gap:2px}
+ .study-page .research-question .question-list>div{padding:4px 8px}
+ .study-page .research-question .question-list dd{max-height:32px;font-weight:400}
+ .study-page .research-question .question-list dt{line-height:1.15}
+ .study-page .research-guidance{display:none}
+ .study-page .workspace{flex:1;min-height:320px}
+}
+.review-heading h1{margin:0 0 6px;font-size:28px}.review-heading p{margin:0;color:#567365;line-height:1.6}
+.review-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;flex:1;min-height:0}
+.review-card{display:flex;flex-direction:column;min-height:0}.review-card h2{margin:0;padding:18px;background:#edf6ed;font-size:20px;color:#27634c;border-bottom:1px solid #dce9df}
+.review-body{flex:1;min-height:0;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:20px;font-size:18px;line-height:1.75}
+.review-body .question-list{gap:18px}.review-body .question-list>div{border:1px solid #dce9df;border-radius:12px;padding:12px}.review-body .question-list dt{font-size:17px}.review-body .question-list dd{font-size:18px}
+.review-actions{display:flex;justify-content:space-between;gap:12px;padding:8px 0;flex:none}
+@media(max-width:999px){.review-grid{grid-template-columns:1fr}.review-card{min-height:240px}.review-actions{flex-wrap:wrap}}
+@media(min-width:1000px) and (min-height:680px){.study-page .research-guidance{display:block;font-size:11px;line-height:1.2;margin:0}.study-page .research-question-text{max-height:62px;overflow:auto}.study-page .research-question h2{font-size:13px}}

@@ -330,3 +330,25 @@ test('voice input is continuous, resumes after silence and stops on user click',
   button.onclick();assert.equal(rec.stops,1);rec.onend();assert.equal(rec.starts,2);assert.match(button.textContent,/语音输入/);
  });
 });
+test('two groups confirm both final summaries, persist raw and organized answers, and resume review',async t=>{
+ const calls=[];t.mock.method(globalThis,'fetch',async (url,options)=>{const req=JSON.parse(options.body);calls.push(req);const result=req.bot_id==='question'?{questions:makeQuestions('整理后的研究问题？')}:{text:'整理后的实验步骤'};return cozeSse(JSON.stringify(result));});
+ Object.assign(env,{AI_MODE:'coze',COZE_TOKEN:'stub',COZE_BOT_QUESTION:'question',COZE_BOT_DESIGN:'design'});t.after(()=>env.AI_MODE='mock');
+ for(const [id,group] of [['N17','B'],['TEST_A','A']]){
+  const x=id==='TEST_A'?await req('/api/admin/test',{id,reset:false},'test-secret'):await login(id),token=x.token;await explore(token);if(group==='B')await initial(token,'K','知道的知识');
+  await initial(token,'W','初步问题');
+  await req('/api/task/W/summary',{questions:makeQuestions('嗯我就是想研究这个')},token,403);await unlock(x,'W');
+  let s=await req('/api/task/W/summary',{questions:makeQuestions('嗯我就是想研究这个')},token);
+  assert.equal(s.current,'W');let w=s.tasks.find(v=>v.key==='W');assert.equal(w.pendingReview.status,'ready');assert.equal(w.finalAnswer,null);
+  assert.equal(w.pendingReview.original.questions['预见性研究'],'嗯我就是想研究这个');
+  await req('/api/task/W/confirm-summary',{reviewId:'bad'},token,409);
+  const resumed=await req('/api/state',undefined,token);assert.equal(resumed.tasks.find(v=>v.key==='W').pendingReview.id,w.pendingReview.id);
+  const html=await renderResumedStudent(t,token);assert.match(html,/学生填写的最终答案/);assert.match(html,/整理后的研究问题/);
+  s=await req('/api/task/W/confirm-summary',{reviewId:w.pendingReview.id},token);w=s.tasks.find(v=>v.key==='W');assert.equal(s.current,'D');assert.equal(w.finalQuestions['预见性研究'],'整理后的研究问题？');assert.ok(w.finalReview.confirmedAt);
+  await initial(token,'D','初步实验设计');await unlock(x,'D');
+  s=await req('/api/task/D/summary',{text:'就是先观察然后记下来'},token);let d=s.tasks.find(v=>v.key==='D');assert.equal(s.current,'D');assert.equal(d.pendingReview.summary.text,'整理后的实验步骤');
+  s=await req('/api/task/D/confirm-summary',{reviewId:d.pendingReview.id},token);d=s.tasks.find(v=>v.key==='D');assert.equal(d.finalAnswer,'整理后的实验步骤');assert.equal(d.finalReview.original.text,'就是先观察然后记下来');assert.equal(s.current,group==='A'?null:'L');
+ }
+ assert.ok(calls.some(c=>c.additional_messages[0].content.includes('不提出新的研究内容')));
+ const exported=await req('/api/admin/export.json',undefined,'test-secret');assert.ok(exported.students.find(s=>s.id==='N17').tasks.find(v=>v.key==='D').finalReview);
+ const csv=await req('/api/admin/tasks.csv',undefined,'test-secret');assert.match(csv,/学生最终原文/);assert.match(csv,/整理后的实验步骤/);
+});
