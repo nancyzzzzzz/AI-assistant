@@ -69,3 +69,12 @@
 .research-question .question-list{display:grid}
 .study-page .research-question-text{max-height:110px;overflow:auto}
 @media(max-width:420px){.chat-form{grid-template-columns:minmax(0,1fr) auto;gap:5px}.chat-form textarea{grid-column:1/-1}.chat-form .voice-btn,.chat-form .send{height:38px}}
+/* Keep the footer controls above EdgeOne's default preview banner, without page scrolling. */
+@media(min-width:1000px) and (min-height:680px){
+ .study-page,.explore-page{height:calc(100dvh - 78px);padding-top:10px;padding-bottom:62px;display:flex;flex-direction:column;gap:7px}
+ .explore-page .crumb{margin:0}
+ .explore-page .topic-return{flex:none}
+ .explore-page .encyclopedia-layout{height:auto;flex:1;min-height:0}
+ .explore-page .ency-body{min-height:0}
+ .study-page .workspace{min-height:240px}
+}
