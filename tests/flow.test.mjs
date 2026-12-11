@@ -48,7 +48,7 @@ test('experimental group preserves K-W-D-L and revisions are versioned',async()=
  s=await explore(x.token);s=await initial(x.token,'K','我知道植物需要阳光、水和空气。',s);assert.equal(s.current,'W');
  s=await initial(x.token,'W','不同光照下绿豆会长得一样吗？',s);await chat(x.token,'W','我怎样让问题更具体？');await unlock(x,'W');s=await finalQuestion(x.token,'不同光照强度会影响绿豆幼苗两周内的高度变化吗？');assert.equal(s.current,'D');
  s=await req('/api/task/W/revise',{},x.token);assert.equal(s.current,'W');assert.equal(s.tasks[1].finalDraftQuestions['预见性研究'],'不同光照强度会影响绿豆幼苗两周内的高度变化吗？');
- s=await finalQuestion(x.token,'不同光照强度会影响绿豆幼苗两周内的高度变化吗？');assert.equal(s.current,'D');assert.equal(s.tasks[1].versions.length,1);
+ await finalQuestion(x.token,'不同光照强度会影响绿豆幼苗两周内的高度变化吗？',403);assert.ok(Date.parse(s.tasks[1].unlockAt)>Date.now());await unlock(x,'W');s=await finalQuestion(x.token,'不同光照强度会影响绿豆幼苗两周内的高度变化吗？');assert.equal(s.current,'D');assert.equal(s.tasks[1].versions.length,1);
  s=await initial(x.token,'D','我会准备两组绿豆，改变光照条件。',s);await chat(x.token,'D','怎样记录生长情况？');await unlock(x,'D');s=await req('/api/task/D/final',{text:'控制种子和水量，每天测量两组幼苗高度。'},x.token);assert.equal(s.current,'L');
  s=await initial(x.token,'L','我学会了公平比较和持续记录。',s);assert.equal(s.current,null);
  const data=await req('/api/admin/data',undefined,'test-secret'),student=data.students.find(a=>a.id==='N13');assert.equal(student.tasks[0].initial,'我知道植物需要阳光、水和空气。');assert.equal(student.tasks[1].initialQuestions['预见性研究'],'不同光照下绿豆会长得一样吗？');assert.ok(student.tasks[1].finalAnswer);assert.ok(student.tasks[2].initial);assert.ok(student.tasks[3].initial);
@@ -93,7 +93,7 @@ test('Coze receives the latest confirmed question and only the current student c
  await req('/api/task/W/revise',{},token);
  await req('/api/task/D/chat',{text:'尝试使用未确认的问题'},token,409);
  
- await finalQuestion(token,'水量会影响绿豆的发芽率吗？');
+ await finalQuestion(token,'水量会影响绿豆的发芽率吗？',403);await unlock(student,'W');await finalQuestion(token,'水量会影响绿豆的发芽率吗？');
  const updated=await chat(token,'D','如何记录发芽率？');
  const design=calls.at(-1);
  const context=design.additional_messages[0].content;
@@ -151,7 +151,7 @@ function assertResearchPanel(html,question,direction){
  const panel=html.match(/<section class="panel research-question"[\s\S]*?<\/section>/)?.[0];
  assert.ok(panel,'research panel is rendered');
  assert.ok(panel.includes(question),panel);
- assert.ok(panel.includes('种子发芽'),panel);
+ assert.doesNotMatch(panel,/研究对象|研究方向|种子发芽/);
  assert.ok(panel.includes(direction),panel);
  assert.match(panel,/请围绕这个研究问题设计实验/);
  assert.doesNotMatch(panel,/<(?:textarea|input|button)\b/);
@@ -169,15 +169,15 @@ for(const [id,group] of [['N05','A'],['N15','B']]){
   await unlock(student,'W');
   await finalQuestion(token,'已确认的旧问题？');
   const before=await renderResumedStudent(t,token);
-  assertResearchPanel(before,'已确认的旧问题？','预见性研究');
+  assertResearchPanel(before,'已确认的旧问题？','预见性研究');assert.match(before,/id="methods-toggle"/);assert.match(before,/id="methods-content" hidden/);
   await initial(token,'D','实验初稿');
   const during=await renderResumedStudent(t,token);
-  assertResearchPanel(during,'已确认的旧问题？','预见性研究');
+  assertResearchPanel(during,'已确认的旧问题？','预见性研究');assert.match(during,/id="methods-toggle"/);
   await req('/api/task/W/revise',{},token);
   const revising=await renderResumedStudent(t,token);
-  assert.doesNotMatch(revising,/class="panel research-question"/);
+  assert.doesNotMatch(revising,/class="panel research-question"/);assert.match(revising,/最终成果暂时锁定/);
   
-  await finalQuestion(token,'新的问题 < 光照？');
+  await finalQuestion(token,'新的问题 < 光照？',403);await unlock(student,'W');await finalQuestion(token,'新的问题 < 光照？');
   await unlock(student,'D');
   const resumed=await login(id);
   assert.equal(resumed.state.current,'D');
@@ -215,7 +215,7 @@ test('all three question fields are mandatory; drafts, revision and design conte
  for(const question of Object.values(questions))assert.ok(design.includes(question));
  s=await req('/api/task/W/revise',{},token);
  assert.deepEqual(s.tasks[0].finalDraftQuestions,questions);
- await req('/api/task/W/final',{questions:{...questions,'两者关系研究':'规律与偶然如何联系？'}},token);
+ await unlock(x,'W');await req('/api/task/W/final',{questions:{...questions,'两者关系研究':'规律与偶然如何联系？'}},token);
  const resumed=(await login('N06')).state;
  assert.equal(resumed.tasks[0].finalQuestions['两者关系研究'],'规律与偶然如何联系？');
 });
@@ -281,7 +281,7 @@ test('return to theme permits navigating different categories and preserves the 
   root.querySelector('#back-cats').onclick();
   assert.match(root.innerHTML,/category-grid/);
   const animal=root.querySelectorAll('[data-cat]').find(e=>e.dataset.cat==='animals');assert.equal(typeof animal.onclick,'function');animal.onclick();
-  assert.match(root.innerHTML,/动物世界/);
+  assert.match(root.innerHTML,/动物世界/);const other=root.querySelectorAll('[data-item]').find(e=>e.dataset.item==='other');assert.ok(other);other.onclick();assert.match(root.innerHTML,/custom-topic/);assert.match(root.innerHTML,/id="topic"/);assert.match(root.innerHTML,/id="explorer-chat-form"/);assert.doesNotMatch(root.innerHTML,/有趣的科学知识|观察小任务/);root.querySelector('#back-items').onclick();
   const worm=root.querySelectorAll('[data-item]').find(e=>e.dataset.item==='earthworm');assert.equal(typeof worm.onclick,'function');worm.onclick();
   assert.match(root.innerHTML,/蚯蚓/);assert.match(root.innerHTML,/观察小任务/);
   root.querySelector('#back-cats').onclick();
@@ -297,4 +297,24 @@ test('teacher current-stage labels follow group A Chinese stage names and group 
  let s=await explore(a.token);assert.equal(s.currentStageLabel,'提出研究问题');await initial(a.token,'W','初步问题');await unlock(a,'W');s=await finalQuestion(a.token,'最终问题');assert.equal(s.currentStageLabel,'设计实验方案');
  s=await explore(b.token);assert.equal(s.currentStageLabel,'K');s=await initial(b.token,'K','已有知识');assert.equal(s.currentStageLabel,'W');await initial(b.token,'W','问题');await unlock(b,'W');s=await finalQuestion(b.token,'最终问题');assert.equal(s.currentStageLabel,'D');await initial(b.token,'D','实验初稿');await unlock(b,'D');s=await req('/api/task/D/final',{text:'方案'},b.token);assert.equal(s.currentStageLabel,'L');s=await initial(b.token,'L','总结');assert.equal(s.currentStageLabel,'已完成');
  const data=await req('/api/admin/data',undefined,'test-secret');assert.equal(data.students.find(x=>x.id==='N10').currentStageLabel,'设计实验方案');assert.equal(data.students.find(x=>x.id==='N20').currentStageLabel,'已完成');
+});
+test('custom topic is saved without invented encyclopedia and resumes on return',async t=>{
+ const x=await login('N11'),token=x.token;
+ const custom=await req('/api/exploration',{category:'animals',categoryTitle:'动物世界',item:'other',itemTitle:'仓鼠',topic:'仓鼠',knowledge:''},token);
+ assert.equal(custom.exploration.knowledge,'');assert.equal(custom.exploration.itemTitle,'仓鼠');
+ const resumed=await login('N11');assert.equal(resumed.state.exploration.item,'other');
+ await renderResumedStudent(t,resumed.token,undefined,root=>{
+  root.clickHandler({target:{closest:q=>q==='[data-topic]'?{}:null}});
+  assert.match(root.innerHTML,/custom-topic/);assert.match(root.innerHTML,/仓鼠<\/textarea>/);assert.doesNotMatch(root.innerHTML,/有趣的科学知识/);
+ });
+});
+test('experiment methods open and close without discarding the initial design input',async t=>{
+ const x=await login('N12'),token=x.token;await explore(token);await initial(token,'W','初步问题');await unlock(x,'W');await finalQuestion(token,'确认问题');
+ await renderResumedStudent(t,token,undefined,root=>{
+  const click=(selector,value={})=>root.clickHandler({target:{closest:q=>q===selector?value:null}});
+  const input=root.querySelector('#stage-initial');input.value='尚未提交的设计';
+  click('#methods-toggle');assert.equal(root.querySelector('#methods-content').hidden,false);
+  click('[data-method]',{dataset:{method:'control'}});assert.match(root.querySelector('#method-detail').innerHTML,/举个例子/);
+  click('#methods-close');assert.equal(root.querySelector('#methods-content').hidden,true);assert.equal(root.querySelector('#stage-initial').value,'尚未提交的设计');
+ });
 });
