@@ -78,3 +78,31 @@
  .explore-page .ency-body{min-height:0}
  .study-page .workspace{min-height:240px}
 }
+/* Full-screen classroom mode: use the upper strip for navigation, not empty panels. */
+.study-overview{display:flex;flex-direction:column;gap:6px;flex:none}.study-topline,.study-progressline{display:flex;align-items:center;justify-content:space-between;gap:14px}.study-title{display:flex;align-items:center;gap:12px;min-width:0}.study-title h1{font-size:22px;margin:0;white-space:nowrap}.topic-pill{padding:5px 10px;border-radius:8px;background:#e3f1e7;color:#266b53;font-size:15px;font-weight:650;overflow-wrap:anywhere}.study-nav{gap:8px;justify-content:flex-end;flex:none}.study-nav .subtle{font-size:14px;padding:5px 8px;color:#28674f}.study-progressline .steps{flex:1;min-width:0}.study-progressline .progress{width:120px;flex:none}.study-progressline .step{padding:6px 10px;min-height:42px;gap:8px;border-radius:9px}.study-progressline .step b{font-size:14px}.study-progressline .step small{font-size:11px;margin-top:1px}
+.task-toolbar{display:flex;gap:8px;align-items:stretch;flex:none}.task-toolbar .task-banner{flex:1;min-width:0}.task-toolbar .task-head{padding:7px 12px;min-height:45px}.task-toolbar .task-head>div:last-child{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.task-toolbar .task-head h2{font-size:17px;white-space:nowrap}.task-toolbar .task-head p{font-size:13px;margin:0}.task-toolbar .task-icon{height:28px;width:28px}.task-toolbar .timer-card{flex:none;gap:12px;padding:6px 10px}.task-toolbar .timer-card b{font-size:14px}.task-toolbar .timer-card small{font-size:11px}
+.study-page .pane-head h3{font-size:17px}.study-page .pane-head small{font-size:12px}.study-page .original-text,.study-page .bubble{font-size:16px;line-height:1.7}.study-page .question-list dt{font-size:15px}.study-page .question-list dd{font-size:16px;line-height:1.65}.study-page .notes{font-size:13px}.study-page .messages{padding:12px 14px}
+.study-page .summary-form .question-fields{display:flex;flex-direction:column;flex:1;min-height:0;gap:7px}.study-page .summary-form .question-field{flex:1;min-height:80px;grid-template-rows:auto minmax(0,1fr)}.study-page .summary-form .question-field textarea{height:100%;min-height:44px!important;resize:none;font-size:15px}.study-page .summary-form>textarea{flex:1;height:auto;min-height:120px;resize:none}.study-page .summary-form .question-field label{font-size:14px}
+.explore-page .ency-body{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:18px 22px}.explore-page .ency-image{display:block;width:100%;height:clamp(130px,23vh,230px);object-fit:contain;margin-bottom:14px;border-radius:12px}.explore-page .ency-body h1{font-size:31px}.explore-page .ency-body h3{font-size:19px;margin:16px 0 8px}.explore-page .ency-body p,.explore-page .ency-body li{font-size:17px;line-height:1.7}.explore-page .ency-body li{padding:3px 0}.ency-observe{padding:12px 15px;border-radius:12px;background:#edf6eb;margin:15px 0}.ency-observe h3{margin:0!important}.ency-observe p{margin:5px 0}
+.explore-page .nature-grid{gap:16px;margin:6px 0}.explore-page .nature-card{padding:18px;gap:9px;justify-content:center;min-width:0}.explore-page .nature-card b{font-size:22px}.explore-page .nature-card small{font-size:16px;line-height:1.5}.explore-page .nature-emoji{font-size:62px;line-height:1.25}.explore-page .nature-card img{width:100%;height:auto;min-height:80px;max-height:180px;object-fit:contain;flex:1}
+@media(min-width:1000px) and (min-height:680px){
+ body:has(#app.study-page) .top,body:has(#app.explore-page) .top{height:60px;padding:0 clamp(16px,2vw,36px)}
+ #app.study-page,#app.explore-page{max-width:none;width:100%;height:calc(100dvh - 60px);padding:10px clamp(14px,1.7vw,30px) 54px;gap:7px}
+ .study-page .workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) minmax(0,1.05fr);gap:12px;min-height:300px}
+ .study-page .solo{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+ .study-page .solo-body{display:flex;flex-direction:column;gap:9px;flex:1;min-height:0;overflow:auto;padding:18px}
+ .study-page .solo-body>.question-fields{flex:1;min-height:220px;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+ .study-page .solo-body .question-field{grid-template-rows:auto minmax(0,1fr);align-content:stretch;gap:6px}
+ .study-page .solo-body .question-field label{font-size:18px}.study-page .solo-body .question-field .voice-btn{font-size:13px}
+ .study-page .solo-body>.question-fields textarea{height:100%;min-height:180px!important;resize:none;font-size:18px;padding:12px}
+ .study-page .solo-body>textarea{flex:1;height:auto;min-height:180px;resize:none;font-size:18px}
+ .study-page .solo-body>.submit-row{margin:0;flex:none;padding-top:5px}
+ .explore-page .intro{margin:0 0 4px}.explore-page .intro h1{font-size:34px;margin:3px 0}.explore-page .intro .micro{font-size:17px;margin:5px 0}
+ .explore-page .category-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));flex:1;min-height:0}
+ .explore-page .small-grid{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(150px,1fr);flex:1;min-height:0;overflow:auto;padding:3px}
+ .explore-page .small-grid .nature-card{padding:12px;gap:5px}
+ .explore-page .small-grid .nature-card b{font-size:19px}.explore-page .small-grid .nature-card small{font-size:13px}
+ .explore-page .encyclopedia-layout{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+ .explore-page .topic-submit{padding:9px 13px}.explore-page .topic-submit textarea{height:45px;min-height:45px}.explore-page .topic-submit .voice-btn{margin:2px}
+}
+@media(max-width:999px),(max-height:679px){.study-topline,.study-progressline,.task-toolbar{flex-direction:column;align-items:stretch;gap:6px}.study-title,.study-nav{flex-wrap:wrap}.study-title h1{font-size:20px}.study-progressline .progress{width:auto}.study-page .solo-body .question-field textarea{min-height:130px!important}.study-page .summary-form .question-field textarea{min-height:110px!important}.explore-page .nature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.explore-page .nature-card b{font-size:19px}.explore-page .nature-card small{font-size:14px}.explore-page .nature-emoji{font-size:48px}}

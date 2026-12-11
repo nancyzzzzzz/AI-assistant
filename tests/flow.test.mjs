@@ -41,7 +41,7 @@ test('control group flow uses two plain stages and enforces server-side 15 minut
  await unlock(x,'W');s=await finalQuestion(x.token,'光照强度会影响绿豆幼苗的生长速度吗？');assert.equal(s.current,'D');
  s=await initial(x.token,'D','我想比较有光和无光环境下绿豆幼苗的生长。',s);await chat(x.token,'D','怎样控制其他条件？');await unlock(x,'D');
  s=await req('/api/task/D/final',{text:'准备两组相同绿豆，分别放在有光和无光处，每天浇相同水量并测量高度。'},x.token);assert.equal(s.current,null);
- const data=await req('/api/admin/data',undefined,'test-secret');assert.equal(data.students.length,27);assert.equal(data.students.find(a=>a.id==='N02').tasks[0].finalQuestions['预见性研究'],'光照强度会影响绿豆幼苗的生长速度吗？');
+ const data=await req('/api/admin/data',undefined,'test-secret');assert.equal(data.students.length,26);assert.equal(data.students.find(a=>a.id==='N02').tasks[0].finalQuestions['预见性研究'],'光照强度会影响绿豆幼苗的生长速度吗？');
 });
 test('experimental group preserves K-W-D-L and revisions are versioned',async()=>{
  const x=await login('N13');let s=x.state;assert.deepEqual(s.tasks.map(t=>t.key),['K','W','D','L']);assert.equal(s.tasks[0].letter,'K');
@@ -53,11 +53,12 @@ test('experimental group preserves K-W-D-L and revisions are versioned',async()=
  s=await initial(x.token,'L','我学会了公平比较和持续记录。',s);assert.equal(s.current,null);
  const data=await req('/api/admin/data',undefined,'test-secret'),student=data.students.find(a=>a.id==='N13');assert.equal(student.tasks[0].initial,'我知道植物需要阳光、水和空气。');assert.equal(student.tasks[1].initialQuestions['预见性研究'],'不同光照下绿豆会长得一样吗？');assert.ok(student.tasks[1].finalAnswer);assert.ok(student.tasks[2].initial);assert.ok(student.tasks[3].initial);
 });
-test('teacher-only zzz can enter test mode, never via student login; clearing tests is scoped',async()=>{
- const x=await req('/api/admin/test',{id:'TEST_ZZZ',reset:true},'test-secret');assert.equal(x.state.student.name,'zzz');assert.equal(x.state.student.test,true);const zstate=await req('/api/state',undefined,x.token);assert.equal(zstate.student.name,'zzz');
- const data=await req('/api/admin/data',undefined,'test-secret');const z=data.students.find(s=>s.id==='TEST_ZZZ');assert.ok(z);assert.equal(z.test,true);
+test('only teacher test A and B remain active; legacy zzz is disabled without deleting records',async()=>{
+ const x=await req('/api/admin/test',{id:'TEST_A',reset:false},'test-secret');assert.equal(x.state.student.name,'教师测试 A');assert.equal(x.state.student.test,true);
+ await req('/api/admin/test',{id:'TEST_ZZZ',reset:false},'test-secret',400);
+ const data=await req('/api/admin/data',undefined,'test-secret');assert.deepEqual(data.students.filter(s=>s.test).map(s=>s.id),['TEST_A','TEST_B']);
  await req('/api/admin/clear',{scope:'tests',confirm:'wrong'},'test-secret',400);
- await req('/api/admin/clear',{scope:'tests',confirm:'CLEAR TEST DATA'},'test-secret');const after=await req('/api/admin/data',undefined,'test-secret');assert.equal(after.students.find(s=>s.id==='TEST_ZZZ').current,'EXPLORE');assert.equal(after.students.find(s=>s.id==='N13').tasks[0].initial,'我知道植物需要阳光、水和空气。');
+ await req('/api/admin/clear',{scope:'tests',confirm:'CLEAR TEST DATA'},'test-secret');const after=await req('/api/admin/data',undefined,'test-secret');assert.equal(after.students.find(s=>s.id==='TEST_A').current,'EXPLORE');assert.equal(after.students.find(s=>s.id==='N13').tasks[0].initial,'我知道植物需要阳光、水和空气。');
  await req('/api/admin/clear',{scope:'all',confirm:'CLEAR ALL DATA'},'not-teacher',401);
 });
 test('encyclopedia chat is stored and teacher exports include raw records',async()=>{
@@ -111,10 +112,13 @@ test('Coze receives the latest confirmed question and only the current student c
 
 // Exercise the actual student app's rendering from the saved API state.
 let renderNumber=0;
-async function renderResumedStudent(t,token,override){
- const elements=new Map();
- const root={innerHTML:'',addEventListener(){},querySelectorAll(){return [];},querySelector(selector){
-  if(this.innerHTML.includes('id="'+selector.slice(1)+'"')){
+async function renderResumedStudent(t,token,override,interact){
+ const elements=new Map();let markup='';
+ const root={get innerHTML(){return markup;},set innerHTML(value){markup=value;elements.clear();},addEventListener(type,fn){this.clickHandler=fn;},querySelectorAll(selector){
+  const attr=selector.slice(1,-1),matches=[...markup.matchAll(new RegExp(attr+'="([^"]+)"','g'))];
+  return matches.map(match=>{const key=attr+':'+match[1];if(!elements.has(key))elements.set(key,{dataset:{[attr.slice(5)]:match[1]}});return elements.get(key);});
+ },querySelector(selector){
+  if(markup.includes('id="'+selector.slice(1)+'"')){
    if(!elements.has(selector))elements.set(selector,{});
    return elements.get(selector);
   }
@@ -136,6 +140,7 @@ async function renderResumedStudent(t,token,override){
   assert.ok(root.innerHTML,'student app rendered');
   assert.equal(root.querySelector('#logout'),null);
   assert.equal(typeof logoutButton.onclick,'function','logout belongs to identity header');
+  if(interact)await interact(root);
   return root.innerHTML;
  }finally{
   fetch.mock.restore();interval.mock.restore();
@@ -249,7 +254,7 @@ test('AI provider failure is saved, exposed, and a later retry can receive a gen
 test('every catalogue category has at least six distinct, corresponding local illustrations',async()=>{
  const {natureCatalog}=await import('../public/nature-content.js');
  assert.ok(natureCatalog.find(c=>c.id==='animals').items.length>=10);
- for(const category of natureCatalog){assert.ok(category.items.length>=6);assert.equal(new Set(category.items.map(i=>i.id)).size,category.items.length);for(const item of category.items){assert.match(item.image,/^data:image\/svg\+xml/);assert.ok(decodeURIComponent(item.image).includes(item.title));}}
+ for(const category of natureCatalog){assert.ok(category.items.length>=6);assert.equal(new Set(category.items.map(i=>i.id)).size,category.items.length);for(const item of category.items){assert.match(item.image,/^data:image\/svg\+xml/);assert.ok(decodeURIComponent(item.image).includes(item.title));assert.ok(item.facts.length>=3);assert.ok(item.observation);}}
 });
 test('teacher can check the three bots without writing student records',async t=>{
  const before=objects.size;
@@ -263,4 +268,33 @@ test('teacher can check the three bots without writing student records',async t=
  assert.ok(calls.every(c=>c.stream&&c.auto_save_history===false&&c.user_id==='teacher-diagnostic'));
  assert.deepEqual(calls.map(c=>c.bot_id),['explorer','question','design']);
  assert.equal(objects.size,before);
+});
+test('return to theme permits navigating different categories and preserves the saved study stage',async t=>{
+ const x=await login('N09');await explore(x.token);const before=await req('/api/state',undefined,x.token);
+ await renderResumedStudent(t,x.token,undefined,root=>{
+  const delegate=selector=>root.clickHandler({target:{closest:q=>q===selector?{}:null}});
+  delegate('[data-topic]');
+  assert.match(root.innerHTML,/返回当前探究阶段/);
+  assert.ok(root.querySelector('#back-items').onclick,'return to category is wired after rendering');
+  root.querySelector('#back-items').onclick();
+  assert.ok(root.querySelector('#back-cats').onclick,'return to all themes is wired');
+  root.querySelector('#back-cats').onclick();
+  assert.match(root.innerHTML,/category-grid/);
+  const animal=root.querySelectorAll('[data-cat]').find(e=>e.dataset.cat==='animals');assert.equal(typeof animal.onclick,'function');animal.onclick();
+  assert.match(root.innerHTML,/动物世界/);
+  const worm=root.querySelectorAll('[data-item]').find(e=>e.dataset.item==='earthworm');assert.equal(typeof worm.onclick,'function');worm.onclick();
+  assert.match(root.innerHTML,/蚯蚓/);assert.match(root.innerHTML,/观察小任务/);
+  root.querySelector('#back-cats').onclick();
+  assert.match(root.innerHTML,/category-grid/);
+  delegate('[data-topic-return]');
+  assert.match(root.innerHTML,/我的探究手册/);
+ });
+ const after=await req('/api/state',undefined,x.token);assert.equal(after.revision,before.revision);assert.equal(after.current,'W');assert.equal(after.exploration.topic,before.exploration.topic);
+});
+test('teacher current-stage labels follow group A Chinese stage names and group B KWDL stages',async()=>{
+ const a=await login('N10'),b=await login('N20');
+ assert.equal(a.state.currentStageLabel,'自然主题探索');assert.equal(b.state.currentStageLabel,'自然主题探索');
+ let s=await explore(a.token);assert.equal(s.currentStageLabel,'提出研究问题');await initial(a.token,'W','初步问题');await unlock(a,'W');s=await finalQuestion(a.token,'最终问题');assert.equal(s.currentStageLabel,'设计实验方案');
+ s=await explore(b.token);assert.equal(s.currentStageLabel,'K');s=await initial(b.token,'K','已有知识');assert.equal(s.currentStageLabel,'W');await initial(b.token,'W','问题');await unlock(b,'W');s=await finalQuestion(b.token,'最终问题');assert.equal(s.currentStageLabel,'D');await initial(b.token,'D','实验初稿');await unlock(b,'D');s=await req('/api/task/D/final',{text:'方案'},b.token);assert.equal(s.currentStageLabel,'L');s=await initial(b.token,'L','总结');assert.equal(s.currentStageLabel,'已完成');
+ const data=await req('/api/admin/data',undefined,'test-secret');assert.equal(data.students.find(x=>x.id==='N10').currentStageLabel,'设计实验方案');assert.equal(data.students.find(x=>x.id==='N20').currentStageLabel,'已完成');
 });
