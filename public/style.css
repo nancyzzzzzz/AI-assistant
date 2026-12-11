@@ -184,3 +184,4 @@
 .review-actions{display:flex;justify-content:space-between;gap:12px;padding:8px 0;flex:none}
 @media(max-width:999px){.review-grid{grid-template-columns:1fr}.review-card{min-height:240px}.review-actions{flex-wrap:wrap}}
 @media(min-width:1000px) and (min-height:680px){.study-page .research-guidance{display:block;font-size:11px;line-height:1.2;margin:0}.study-page .research-question-text{max-height:62px;overflow:auto}.study-page .research-question h2{font-size:13px}}
+.review-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.review-controls .method-open{padding:12px 18px}

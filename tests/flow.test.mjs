@@ -331,8 +331,8 @@ test('voice input is continuous, resumes after silence and stops on user click',
  });
 });
 test('two groups confirm both final summaries, persist raw and organized answers, and resume review',async t=>{
- const calls=[];t.mock.method(globalThis,'fetch',async (url,options)=>{const req=JSON.parse(options.body);calls.push(req);const result=req.bot_id==='question'?{questions:makeQuestions('整理后的研究问题？')}:{text:'整理后的实验步骤'};return cozeSse(JSON.stringify(result));});
- Object.assign(env,{AI_MODE:'coze',COZE_TOKEN:'stub',COZE_BOT_QUESTION:'question',COZE_BOT_DESIGN:'design'});t.after(()=>env.AI_MODE='mock');
+ const calls=[];t.mock.method(globalThis,'fetch',async (url,options)=>{const req=JSON.parse(options.body);calls.push({url,...req});const result=req.messages[0].content.includes('当前任务是研究问题')?{questions:makeQuestions('整理后的研究问题？')}:{text:'整理后的实验步骤'};return Response.json({choices:[{message:{content:JSON.stringify(result)}}]});});
+ Object.assign(env,{AI_MODE:'coze',COZE_TOKEN:'stub',COZE_BOT_QUESTION:'question',COZE_BOT_DESIGN:'design',SUMMARY_API_KEY:'stub',SUMMARY_API_BASE:'https://summary.example/v1',SUMMARY_MODEL:'general-model'});t.after(()=>env.AI_MODE='mock');
  for(const [id,group] of [['N17','B'],['TEST_A','A']]){
   const x=id==='TEST_A'?await req('/api/admin/test',{id,reset:false},'test-secret'):await login(id),token=x.token;await explore(token);if(group==='B')await initial(token,'K','知道的知识');
   await initial(token,'W','初步问题');
@@ -342,13 +342,20 @@ test('two groups confirm both final summaries, persist raw and organized answers
   assert.equal(w.pendingReview.original.questions['预见性研究'],'嗯我就是想研究这个');
   await req('/api/task/W/confirm-summary',{reviewId:'bad'},token,409);
   const resumed=await req('/api/state',undefined,token);assert.equal(resumed.tasks.find(v=>v.key==='W').pendingReview.id,w.pendingReview.id);
-  const html=await renderResumedStudent(t,token);assert.match(html,/学生填写的最终答案/);assert.match(html,/整理后的研究问题/);
+  const html=await renderResumedStudent(t,token);assert.match(html,/学生填写的最终答案/);assert.match(html,/整理后的研究问题/);assert.match(html,/重新总结/);
   s=await req('/api/task/W/confirm-summary',{reviewId:w.pendingReview.id},token);w=s.tasks.find(v=>v.key==='W');assert.equal(s.current,'D');assert.equal(w.finalQuestions['预见性研究'],'整理后的研究问题？');assert.ok(w.finalReview.confirmedAt);
   await initial(token,'D','初步实验设计');await unlock(x,'D');
-  s=await req('/api/task/D/summary',{text:'就是先观察然后记下来'},token);let d=s.tasks.find(v=>v.key==='D');assert.equal(s.current,'D');assert.equal(d.pendingReview.summary.text,'整理后的实验步骤');
+  s=await req('/api/task/D/summary',{text:'就是先观察然后记下来'},token);let d=s.tasks.find(v=>v.key==='D');assert.equal(s.current,'D');assert.equal(d.pendingReview.summary.text,'整理后的实验步骤');const first=d.pendingReview.id;s=await req('/api/task/D/summary',{text:d.pendingReview.original.text},token);d=s.tasks.find(v=>v.key==='D');assert.notEqual(d.pendingReview.id,first);assert.equal(d.reviewAttempts.length,2);await req('/api/task/D/confirm-summary',{reviewId:first},token,409);
   s=await req('/api/task/D/confirm-summary',{reviewId:d.pendingReview.id},token);d=s.tasks.find(v=>v.key==='D');assert.equal(d.finalAnswer,'整理后的实验步骤');assert.equal(d.finalReview.original.text,'就是先观察然后记下来');assert.equal(s.current,group==='A'?null:'L');
  }
- assert.ok(calls.some(c=>c.additional_messages[0].content.includes('不提出新的研究内容')));
+ assert.ok(calls.every(c=>c.url==='https://summary.example/v1/chat/completions'&&c.model==='general-model'&&!c.bot_id));assert.ok(calls.some(c=>c.messages[0].content.includes('不得改写为研究问题列表')));
  const exported=await req('/api/admin/export.json',undefined,'test-secret');assert.ok(exported.students.find(s=>s.id==='N17').tasks.find(v=>v.key==='D').finalReview);
  const csv=await req('/api/admin/tasks.csv',undefined,'test-secret');assert.match(csv,/学生最终原文/);assert.match(csv,/整理后的实验步骤/);
+});
+test('independent model rejects research-question output for experiment design and never falls back to Coze',async t=>{
+ const {summarizeFinal}=await import('../lib/ai.mjs');
+ let calls=0;t.mock.method(globalThis,'fetch',async()=>{calls++;return Response.json({choices:[{message:{content:JSON.stringify({text:'研究问题：瓢虫的分布和环境有什么关系？'})}}]});});
+ const config={AI_MODE:'coze',COZE_TOKEN:'existing-coze-token',COZE_BOT_DESIGN:'existing-bot'};
+ await assert.rejects(summarizeFinal({env:config,stage:'D',original:{text:'观察环境并记录瓢虫数量'}}),/尚未配置/);assert.equal(calls,0);
+ await assert.rejects(summarizeFinal({env:{...config,SUMMARY_API_KEY:'stub',SUMMARY_API_BASE:'https://summary.example/v1',SUMMARY_MODEL:'general'},stage:'D',original:{text:'观察环境并记录瓢虫数量'}}),/不是实验设计/);assert.equal(calls,1);
 });

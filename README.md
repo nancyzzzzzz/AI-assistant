@@ -38,6 +38,9 @@
 | `COZE_BOT_EXPLORER` | 必填 | 自然小侦探（百科问答）普通智能体的 Bot ID |
 | `COZE_BOT_QUESTION` | 必填 | 研究问题审核与提示普通智能体的 Bot ID |
 | `COZE_BOT_DESIGN` | 必填 | 实验设计审核与提示普通智能体的 Bot ID |
+| `SUMMARY_API_KEY` | 成果整理必填 | 独立通用模型密钥，不使用 Coze Token |
+| `SUMMARY_API_BASE` | 成果整理必填 | OpenAI 兼容 API 基础地址（含版本路径，如 /v1），仅 HTTPS |
+| `SUMMARY_MODEL` | 成果整理必填 | 通用模型标识，两组共用同一模型 |
 | `AI_TIMEOUT_MS` | 可选 | AI 请求超时，默认 25000，允许范围 1000–45000 |
 
 ### Coze 端要做什么
