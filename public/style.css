@@ -194,3 +194,15 @@
 .completion-answer{padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75}
 .completion-answer .micro{margin:0 0 8px}
 @media(max-width:740px){.completion-grid{grid-template-columns:1fr}}
+
+/* Let confirmed work and review text grow with the page. */
+#app.study-page:has(.research-question, .review-grid){height:auto;min-height:calc(100dvh - 78px)}
+.study-page .research-question-text,
+.study-page .research-question .question-list dd,
+.study-page .review-body{max-height:none;overflow:visible}
+.study-page .reflection-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.reflection-context{display:grid;gap:12px;min-width:0}
+.study-page .reflection-context .question-list{grid-template-columns:1fr}
+.study-page .reflection-layout .solo{width:100%;max-width:none;overflow:visible}
+.completion-grid{grid-auto-rows:1fr;align-items:stretch}
+@media(max-width:850px){.study-page .reflection-layout{grid-template-columns:1fr}}

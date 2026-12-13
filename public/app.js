@@ -54,10 +54,10 @@ function timerMarkup(t){return `<div class="timer-card"><div><b>交流倒计时<
 function showChatError(message){notify(message);const messages=root.querySelector('#messages')||root.querySelector('#explorer-messages');if(messages){messages.insertAdjacentHTML?.('beforeend','<div class="chat-failed" role="alert">智能体暂未回复：'+esc(message)+'。请重新发送或联系老师。</div>');messages.scrollTop=messages.scrollHeight;}}
 function questionFields(prefix,values,locked=false){return '<div class="question-fields">'+directions.map((d,i)=>`<div class="question-field"><label for="${prefix}-${i}">${d}</label><textarea id="${prefix}-${i}" maxlength="2400" placeholder="${locked?'倒计时结束后可填写':'写下这个方面的问题…'}" ${locked?'disabled':'required'}>${esc(values?.[d]||'')}</textarea>${locked?'<span class="field-lock">🔒 未解锁</span>':voiceButton(prefix+'-'+i)}</div>`).join('')+'</div>';}
 function questionList(questions,fallback){return questions?'<dl class="question-list">'+directions.map(d=>`<div><dt>${d}</dt><dd>${esc(questions[d]||'未填写')}</dd></div>`).join('')+'</dl>':esc(fallback||'');}
-function researchQuestionPanel(){
+function researchQuestionPanel(showGuidance=true){
  const question=state.tasks.find(t=>t.key==='W');
  if(!question?.completedAt||!question.finalAnswer?.trim())return '<section class="panel research-question" aria-labelledby="research-question-title"><h2 id="research-question-title">我的研究问题</h2><p>请先完成上一阶段并确认最终研究问题，再围绕它设计实验。</p></section>';
- return `<section class="panel research-question" aria-labelledby="research-question-title"><h2 id="research-question-title">已确认的研究问题</h2><div class="research-question-text">${questionList(question.finalQuestions,question.finalAnswer)}</div><p class="research-guidance">请围绕这个研究问题设计实验，收集证据回答三个方面。</p></section>`;
+ return `<section class="panel research-question" aria-labelledby="research-question-title"><h2 id="research-question-title">已确认的研究问题</h2><div class="research-question-text">${questionList(question.finalQuestions,question.finalAnswer)}</div>${showGuidance?`<p class="research-guidance">请围绕这个研究问题设计实验，收集证据回答三个方面。</p>`:''}</section>`;
 }
 function confirmedDesignPanel(){const d=state.tasks.find(x=>x.key==='D'&&x.completedAt);return d?.finalAnswer?`<section class="panel research-question"><h2>已确认的实验设计</h2><div class="research-question-text">${esc(d.finalAnswer)}</div></section>`:'';}
 function wireEntry(t,formSelector,field,prefix){
@@ -72,20 +72,31 @@ function renderReview(t){
  const titles={K:'确认已知内容',W:'确认研究问题成果',D:'确认实验设计成果',L:'确认学习回顾'};
  const r=t.pendingReview,ready=r.status==='ready'&&r.source==='general-model'&&r.stage===t.key,format=value=>t.key==='W'?questionList(value?.questions,''):esc(value?.text||'');
  root.innerHTML=`<section class="review-heading"><h1>${titles[t.key]}</h1><p>独立文字整理助手只整理你的文字表达，不替你增加研究内容。请认真比较左右两栏，确认符合自己的原意。</p></section><section class="review-grid"><article class="panel review-card"><h2>学生填写的最终答案 · 原文</h2><div class="review-body">${format(r.original)}</div></article><article class="panel review-card"><h2>独立文字整理助手 · 整理后的答案</h2><div class="review-body">${ready?format(r.summary):(r.status==='failed'?'<p class="chat-failed" role="alert">整理失败：'+esc(r.error||'请重新总结')+'</p><p class="micro">原文已保存，可点击重新总结。</p>':'<p class="micro">旧版或尚未完成的结果不可直接确认，请点击重新总结。</p>')}</div></article></section><div class="review-actions"><button id="review-edit" class="subtle">← 返回修改原文</button><div class="review-controls"><button id="review-retry" class="method-open">↻ 重新总结</button>${ready?'<button id="review-confirm" class="primary">确认整理后的答案，'+(state.tasks.at(-1)?.key===t.key?'查看探究成果':'进入下一阶段')+' →</button>':''}</div></div>`;
- const run=async(action,data)=>{if(busy)return;busy=true;const retry=root.querySelector('#review-retry');if(retry){retry.disabled=true;retry.textContent='正在重新总结…';}try{adopt(await post('/api/task/'+t.key+'/'+action,data));render();}catch(e){notify(e.message);}finally{busy=false;if(retry){retry.disabled=false;retry.textContent='↻ 重新总结';}}};
- root.querySelector('#review-edit').onclick=()=>run('summary-edit',{});
- const confirm=root.querySelector('#review-confirm');if(confirm)confirm.onclick=()=>run('confirm-summary',{reviewId:r.id});
- const retry=root.querySelector('#review-retry');if(retry)retry.onclick=()=>run('summary',r.original);
+ const edit=root.querySelector('#review-edit'),confirm=root.querySelector('#review-confirm'),retry=root.querySelector('#review-retry');
+ const run=async(action,data,button,label)=>{
+  if(busy)return;
+  busy=true;
+  const buttons=[edit,confirm,retry].filter(Boolean),originalLabel=button.textContent;
+  buttons.forEach(control=>control.disabled=true);
+  button.textContent=label;
+  try{adopt(await post('/api/task/'+t.key+'/'+action,data));render();}
+  catch(e){notify(e.message);}
+  finally{busy=false;buttons.forEach(control=>control.disabled=false);button.textContent=originalLabel;}
+ };
+ edit.onclick=()=>run('summary-edit',{},edit,'正在返回…');
+ if(confirm)confirm.onclick=()=>run('confirm-summary',{reviewId:r.id},confirm,'正在确认…');
+ retry.onclick=()=>run('summary',r.original,retry,'正在重新总结…');
 }
 function renderTask(t){
  root.classList?.add('study-page');
  if(t.pendingReview){renderReview(t);return;}
  const done=state.tasks.filter(x=>x.completedAt).length,idx=state.tasks.indexOf(t),prev=idx>0?state.tasks[idx-1]:null;
- const progress=`<section class="study-overview"><div class="study-topline"><div class="study-title"><h1>我的探究手册</h1><span class="topic-pill">研究主题：${esc(state.exploration.topic||state.exploration.itemTitle||'未填写')}</span></div><div class="study-nav">${t.key==='D'?'<button type="button" class="method-open" id="methods-toggle">📘 实验方法介绍</button>':''}<button class="subtle" data-topic>← 查看或修改研究主题</button>${prev&&prev.completedAt?'<button class="subtle" data-revise="'+prev.key+'">← 返回上一阶段修改</button>':''}</div></div><div class="study-progressline">${stepper()}<div class="progress"><div><b>学习进度</b><span>${done}/${state.tasks.length}</span></div><div class="track"><i style="width:${100*done/state.tasks.length}%"></i></div></div></div></section>${t.key==='D'?researchQuestionPanel():t.key==='L'?confirmedDesignPanel():''}`;
+ const progress=`<section class="study-overview"><div class="study-topline"><div class="study-title"><h1>我的探究手册</h1><span class="topic-pill">研究主题：${esc(state.exploration.topic||state.exploration.itemTitle||'未填写')}</span></div><div class="study-nav">${t.key==='D'?'<button type="button" class="method-open" id="methods-toggle">📘 实验方法介绍</button>':''}<button class="subtle" data-topic>← 查看或修改研究主题</button>${prev&&prev.completedAt?'<button class="subtle" data-revise="'+prev.key+'">← 返回上一阶段修改</button>':''}</div></div><div class="study-progressline">${stepper()}<div class="progress"><div><b>学习进度</b><span>${done}/${state.tasks.length}</span></div><div class="track"><i style="width:${100*done/state.tasks.length}%"></i></div></div></div></section>${t.key==='D'?researchQuestionPanel():''}`;
  const heading=`<div class="task-head tone-${esc(t.key)}"><div class="task-icon">${t.letter|| (t.key==='W'?'?':'⌁')}</div><div><h2>${esc(t.title)}</h2><p>${esc(t.prompt)}</p></div></div>`;
  if(!t.chat||t.initial===null){
  const isW=t.key==='W',formId='initial-form',prefix='stage-initial';
- root.innerHTML=progress+`<section class="panel solo">${heading}<form id="${formId}" class="solo-body"><label>${esc(t.input)}</label>${isW?questionFields(prefix,t.initialDraftQuestions):`<textarea id="${prefix}" maxlength="8000" placeholder="先独立写下你的初步想法…">${esc(t.initialDraft||t.initial||'')}</textarea>${voiceButton(prefix)}`}<div class="submit-row"><span class="micro">${t.chat?'提交后开始 15 分钟交流计时。':'你的原始输入会被完整保存。'}</span><button class="primary">${t.chat?'提交初步想法并开始交流 →':'提交并整理表述 →'}</button></div></form></section>`+(t.key==='D'?methodsPanel():'');
+ const entry=`<section class="panel solo">${heading}<form id="${formId}" class="solo-body"><label>${esc(t.input)}</label>${isW?questionFields(prefix,t.initialDraftQuestions):`<textarea id="${prefix}" maxlength="8000" placeholder="先独立写下你的初步想法…">${esc(t.initialDraft||t.initial||'')}</textarea>${voiceButton(prefix)}`}<div class="submit-row"><span class="micro">${t.chat?'提交后开始 15 分钟交流计时。':'你的原始输入会被完整保存。'}</span><button class="primary">${t.chat?'提交初步想法并开始交流 →':'提交并整理表述 →'}</button></div></form></section>`+(t.key==='D'?methodsPanel():'');
+ root.innerHTML=progress+(t.key==='L'?`<div class="reflection-layout"><div class="reflection-context">${researchQuestionPanel(false)}${confirmedDesignPanel()}</div>${entry}</div>`:entry);
  wireEntry(t,'#'+formId,'initial',prefix);wireVoice();return;
  }
  const isUnlocked=Date.now()>=Date.parse(t.unlockAt||'9999-01-01'),isW=t.key==='W';
