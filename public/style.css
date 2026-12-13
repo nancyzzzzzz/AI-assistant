@@ -206,3 +206,61 @@
 .study-page .reflection-layout .solo{width:100%;max-width:none;overflow:visible}
 .completion-grid{grid-auto-rows:1fr;align-items:stretch}
 @media(max-width:850px){.study-page .reflection-layout{grid-template-columns:1fr}}
+
+/* Shared typography for content with the same role across views. */
+:root{
+ --text-body:1rem;
+ --text-label:.875rem;
+ --text-help:.8125rem;
+ --text-section:1.1875rem;
+}
+.completion-answer,.review-body,
+.study-page .original-text,.study-page .bubble,
+.study-page .research-question-text,
+.explore-page .bubble,.explore-page .ency-body :is(p,li),
+.methods-fullscreen .method-detail :is(p,li),
+.admin-detail pre{
+ font-size:var(--text-body);
+ line-height:1.75;
+}
+.completion-answer .question-list dd,
+.study-page .review-body .question-list dd,
+.study-page .original-text .question-list dd,
+.study-page .research-question .question-list dd{
+ font-size:inherit;
+ line-height:inherit;
+ font-weight:inherit;
+}
+.study-page .research-question-text{font-weight:400}
+.question-list dt,
+.study-page .question-list dt,
+.study-page .research-question .question-list dt,
+.study-page .review-body .question-list dt,
+.study-page .solo-body :is(label,.question-field label),
+.study-page .summary-form .question-field label,
+.explore-page .topic-submit label{
+ font-size:var(--text-label);
+ line-height:1.5;
+}
+.study-page :is(.solo-body,.summary-form,.chat-form) textarea,
+.study-page .solo-body>.question-fields textarea,
+.study-page .summary-form .question-field textarea,
+.explore-page :is(.topic-submit,.chat-form) textarea{
+ font-size:var(--text-body);
+ line-height:1.65;
+}
+.study-page .research-question h2,.study-page .pane-head h3,
+.study-page .task-head h2,.study-page .task-toolbar .task-head h2,
+.review-card h2,.completion-card h2{
+ font-size:var(--text-section);
+ line-height:1.4;
+}
+.study-page .pane-head small,.study-page .step small,
+.study-page .timer-card small,.study-page .research-question .research-guidance,
+.study-page .note,.field-lock,.message-label,.chat-failed{
+ font-size:var(--text-help);
+}
+.explore-page .nature-card b,.explore-page .small-grid .nature-card b,
+.methods-fullscreen .method-card b{font-size:var(--text-section)}
+.explore-page .nature-card small,.explore-page .small-grid .nature-card small,
+.methods-fullscreen .method-card small{font-size:var(--text-help)}
