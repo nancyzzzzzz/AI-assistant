@@ -204,7 +204,7 @@
 .reflection-context{display:grid;gap:12px;min-width:0}
 .study-page .reflection-context .question-list{grid-template-columns:1fr}
 .study-page .reflection-layout .solo{width:100%;max-width:none;overflow:visible}
-.completion-grid{grid-auto-rows:1fr;align-items:stretch}
+.completion-grid{align-items:stretch}
 @media(max-width:850px){.study-page .reflection-layout{grid-template-columns:1fr}}
 
 /* Shared typography for content with the same role across views. */
@@ -278,4 +278,8 @@
 @media(max-width:999px),(max-height:679px){
  .study-page .workspace .pane.chat{min-height:420px}
  .study-page .workspace .messages{max-height:60dvh}
+}
+
+.study-page .reflection-layout .solo-body>textarea{
+ min-height:clamp(240px,38dvh,440px);
 }

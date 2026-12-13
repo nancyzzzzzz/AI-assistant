@@ -26,11 +26,16 @@ async function startLogin(){identity.innerHTML='<a class="teacher-entry" href="/
 async function logout(){stopVoice();sessionStorage.removeItem('nature-token');token='';state=null;viewingExplorer=false;selectedCategory=null;selectedItem=null;startLogin();}
 function header(){identity.innerHTML=`<span class="name-pill"><i></i>${esc(state.student.name)}</span><button class="subtle" id="logout">退出/切换</button>`;identity.querySelector('#logout').onclick=logout;}
 function render(){if(!state)return;stopVoice();clearInterval(timerId);root.classList?.remove('study-page','explore-page');header();if(viewingExplorer||!state.exploration?.completedAt){renderExplorer();return;}const task=state.tasks.find(t=>t.key===state.current);if(!task){renderCompletion();return;}renderTask(task);}
+function compactSummary(value){
+ return (value||'').replace(/\r\n?/g,'\n')
+  .replace(/(^|\n)([ \t]*\d+[.、][ \t]*[^\n。！？!?]{1,40})\n(?:[ \t]*\n)+(?=(?![ \t]*\d+[.、])[^\n]*\S)/g,'$1$2\n')
+  .replace(/\n(?:[ \t]*\n){2,}/g,'\n\n');
+}
 function renderCompletion(){
  const topic=state.exploration.topic||state.exploration.itemTitle;
  root.innerHTML=`<section class="completion-heading"><div><h1>我的探究成果</h1>${topic?`<p>研究主题：${esc(topic)}</p>`:''}</div><button class="subtle" data-topic>查看或修改研究主题</button></section><div class="completion-grid">${state.tasks.map(t=>{
   const summary=t.finalReview?.status==='confirmed'?t.finalReview.summary:null;
-  const answer=t.key==='W'?questionList(summary?.questions||t.finalQuestions,summary?.text||t.finalAnswer):esc(summary?.text||t.finalAnswer||(!t.chat?t.initial:'')||'');
+  const answer=t.key==='W'?questionList(summary?.questions||t.finalQuestions,summary?.text||t.finalAnswer):esc(summary?compactSummary(summary.text):t.finalAnswer||(!t.chat?t.initial:'')||'');
   return `<article class="panel completion-card"><h2 class="tone-${t.key}">${t.letter?esc(t.letter)+' · ':''}${esc(t.title)}</h2><div class="completion-answer">${summary?'':'<p class="micro">早期记录 · 已保存的答案</p>'}${answer||'<p class="micro">暂无已保存的成果。</p>'}</div></article>`;
  }).join('')}</div>`;
 }
@@ -59,7 +64,7 @@ function researchQuestionPanel(showGuidance=true){
  if(!question?.completedAt||!question.finalAnswer?.trim())return '<section class="panel research-question" aria-labelledby="research-question-title"><h2 id="research-question-title">我的研究问题</h2><p>请先完成上一阶段并确认最终研究问题，再围绕它设计实验。</p></section>';
  return `<section class="panel research-question" aria-labelledby="research-question-title"><h2 id="research-question-title">已确认的研究问题</h2><div class="research-question-text">${questionList(question.finalQuestions,question.finalAnswer)}</div>${showGuidance?`<p class="research-guidance">请围绕这个研究问题设计实验，收集证据回答三个方面。</p>`:''}</section>`;
 }
-function confirmedDesignPanel(){const d=state.tasks.find(x=>x.key==='D'&&x.completedAt);return d?.finalAnswer?`<section class="panel research-question"><h2>已确认的实验设计</h2><div class="research-question-text">${esc(d.finalAnswer)}</div></section>`:'';}
+function confirmedDesignPanel(){const d=state.tasks.find(x=>x.key==='D'&&x.completedAt);return d?.finalAnswer?`<section class="panel research-question"><h2>已确认的实验设计</h2><div class="research-question-text">${esc(d.finalReview?.status==='confirmed'?compactSummary(d.finalAnswer):d.finalAnswer)}</div></section>`:'';}
 function wireEntry(t,formSelector,field,prefix){
  const form=root.querySelector(formSelector),multi=t.key==='W';if(!form)return;
  const inputs=multi?directions.map((_,i)=>root.querySelector('#'+prefix+'-'+i)):[root.querySelector('#'+prefix)];
@@ -70,8 +75,8 @@ function wireEntry(t,formSelector,field,prefix){
 }
 function renderReview(t){
  const titles={K:'确认已知内容',W:'确认研究问题成果',D:'确认实验设计成果',L:'确认学习回顾'};
- const r=t.pendingReview,ready=r.status==='ready'&&r.source==='general-model'&&r.stage===t.key,format=value=>t.key==='W'?questionList(value?.questions,''):esc(value?.text||'');
- root.innerHTML=`<section class="review-heading"><h1>${titles[t.key]}</h1><p>独立文字整理助手只整理你的文字表达，不替你增加研究内容。请认真比较左右两栏，确认符合自己的原意。</p></section><section class="review-grid"><article class="panel review-card"><h2>学生填写的最终答案 · 原文</h2><div class="review-body">${format(r.original)}</div></article><article class="panel review-card"><h2>独立文字整理助手 · 整理后的答案</h2><div class="review-body">${ready?format(r.summary):(r.status==='failed'?'<p class="chat-failed" role="alert">整理失败：'+esc(r.error||'请重新总结')+'</p><p class="micro">原文已保存，可点击重新总结。</p>':'<p class="micro">旧版或尚未完成的结果不可直接确认，请点击重新总结。</p>')}</div></article></section><div class="review-actions"><button id="review-edit" class="subtle">← 返回修改原文</button><div class="review-controls"><button id="review-retry" class="method-open">↻ 重新总结</button>${ready?'<button id="review-confirm" class="primary">确认整理后的答案，'+(state.tasks.at(-1)?.key===t.key?'查看探究成果':'进入下一阶段')+' →</button>':''}</div></div>`;
+ const r=t.pendingReview,ready=r.status==='ready'&&r.source==='general-model'&&r.stage===t.key,format=(value,organized=false)=>t.key==='W'?questionList(value?.questions,''):esc(organized?compactSummary(value?.text):value?.text||'');
+ root.innerHTML=`<section class="review-heading"><h1>${titles[t.key]}</h1><p>独立文字整理助手只整理你的文字表达，不替你增加研究内容。请认真比较左右两栏，确认符合自己的原意。</p></section><section class="review-grid"><article class="panel review-card"><h2>学生填写的最终答案 · 原文</h2><div class="review-body">${format(r.original)}</div></article><article class="panel review-card"><h2>独立文字整理助手 · 整理后的答案</h2><div class="review-body">${ready?format(r.summary,true):(r.status==='failed'?'<p class="chat-failed" role="alert">整理失败：'+esc(r.error||'请重新总结')+'</p><p class="micro">原文已保存，可点击重新总结。</p>':'<p class="micro">旧版或尚未完成的结果不可直接确认，请点击重新总结。</p>')}</div></article></section><div class="review-actions"><button id="review-edit" class="subtle">← 返回修改原文</button><div class="review-controls"><button id="review-retry" class="method-open">↻ 重新总结</button>${ready?'<button id="review-confirm" class="primary">确认整理后的答案，'+(state.tasks.at(-1)?.key===t.key?'查看探究成果':'进入下一阶段')+' →</button>':''}</div></div>`;
  const edit=root.querySelector('#review-edit'),confirm=root.querySelector('#review-confirm'),retry=root.querySelector('#review-retry');
  const run=async(action,data,button,label)=>{
   if(busy)return;
