@@ -264,3 +264,18 @@
 .methods-fullscreen .method-card b{font-size:var(--text-section)}
 .explore-page .nature-card small,.explore-page .small-grid .nature-card small,
 .methods-fullscreen .method-card small{font-size:var(--text-help)}
+
+/* Keep the overview at its natural height and give the conversation room. */
+@media(min-width:1000px) and (min-height:680px){
+ #app.study-page:has(.workspace){height:auto;min-height:calc(100dvh - 60px)}
+ .study-page:has(.workspace)>:is(.study-overview,.research-question,.task-toolbar){flex-shrink:0}
+ .study-page .workspace{
+  flex:1 0 auto;
+  min-height:clamp(500px,64dvh,840px);
+  grid-template-rows:minmax(0,1fr);
+ }
+}
+@media(max-width:999px),(max-height:679px){
+ .study-page .workspace .pane.chat{min-height:420px}
+ .study-page .workspace .messages{max-height:60dvh}
+}
