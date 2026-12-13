@@ -283,3 +283,7 @@
 .study-page .reflection-layout .solo-body>textarea{
  min-height:clamp(240px,38dvh,440px);
 }
+
+.speech-controls{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-inline-start:auto}
+.speech-controls button,.reply-read{border:1px solid #d7e7da;border-radius:8px;background:#edf5ef;color:#255d49;padding:5px 8px;font-size:var(--text-help)}
+.reply-read{margin-top:5px}
