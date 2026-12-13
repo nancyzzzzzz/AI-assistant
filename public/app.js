@@ -24,10 +24,15 @@ function stopReading(){
  syncSpeechControls();
 }
 function readReply(text){
- if(!canRead||!text?.trim())return;
+ if(!canRead||!text)return;
+ const spokenText=text.replace(/[0-9#*]\uFE0F?\u20E3|[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\uFE0E\uFE0F\u200D\u{E0020}-\u{E007F}]/gu,'').trim();
+ if(!spokenText||!/[\p{L}\p{N}]/u.test(spokenText))return;
  stopReading();
- const utterance=new SpeechSynthesisUtterance(text);
+ const utterance=new SpeechSynthesisUtterance(spokenText);
  utterance.lang='zh-CN';
+ const voices=speech.getVoices().filter(voice=>/^zh[-_]CN$/i.test(voice.lang));
+ const naturalVoice=voices.find(voice=>/natural|neural|自然|晓晓|xiaoxiao/i.test(voice.name));
+ if(naturalVoice)utterance.voice=naturalVoice;
  const finish=()=>{if(reading!==utterance)return;reading=null;syncSpeechControls();};
  utterance.onend=finish;
  utterance.onerror=event=>{if(reading!==utterance)return;finish();if(event.error!=='canceled'&&event.error!=='interrupted')notify('语音播放失败，请点击该条回复的朗读按钮重试。');};
