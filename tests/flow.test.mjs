@@ -67,7 +67,7 @@ test('only teacher test A and B remain active; legacy zzz is disabled without de
  await req('/api/admin/clear',{scope:'all',confirm:'CLEAR ALL DATA'},'not-teacher',401);
 });
 test('encyclopedia chat is stored and teacher exports include raw records',async()=>{
- const x=await login('N03');const q=await req('/api/exploration/chat',{text:'种子发芽需要什么？',requestId:'explore123'},x.token);assert.ok(q.answer.includes('自然小问号'));assert.equal(q.state.exploration.messages.length,2);
+ const x=await login('N03');const q=await req('/api/exploration/chat',{text:'种子发芽需要什么？',requestId:'explore123'},x.token);assert.ok(q.answer.includes('自然小侦探'));assert.equal(q.state.exploration.messages.length,2);
  const csv=await req('/api/admin/messages.csv',undefined,'test-secret');assert.ok(csv.includes('种子发芽需要什么？'));
  const json=await req('/api/admin/export.json',undefined,'test-secret');assert.ok(json.students.some(s=>s.id==='N03'&&s.exploration.messages.length===2));
 });
