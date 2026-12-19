@@ -291,3 +291,18 @@
 #edit-initial fieldset{border:0;padding:0;margin:0;min-width:0}
 #edit-initial .initial-edit-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
 #edit-initial .initial-edit-actions small{color:var(--muted)}
+
+.explore-page:has(.category-grid,.small-grid){height:auto!important}
+.explore-page :is(.category-grid,.small-grid){flex:none;grid-template-rows:none;grid-auto-rows:1fr;overflow:visible}
+.explore-page .category-grid .nature-card{min-height:clamp(150px,21vh,220px)}
+.explore-page .small-grid .nature-card{min-height:clamp(170px,26vh,285px);justify-content:center}
+@media(min-width:1000px){
+ .study-page .solo-body>.question-fields,.study-page .research-question .question-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .study-page .reflection-context .question-list{grid-template-columns:1fr}
+}
+.design-final-fields{display:grid;gap:7px}
+.design-final-fields label{margin:5px 0 0}
+.design-final-fields .voice-btn{justify-self:start}
+.design-final-fields textarea{min-height:76px}
+.design-attachment img{display:block;max-width:100%;max-height:460px;object-fit:contain;border-radius:8px}
+.design-attachment p{white-space:pre-wrap;overflow-wrap:anywhere}

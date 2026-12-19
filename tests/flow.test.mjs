@@ -21,7 +21,7 @@ function cozeSse(answer){const events=[
 async function req(path,data,token,status=200){const r=await dispatch({url:'/express'+path,method:data===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)},env,store);assert.equal(r.status,status,`${path}: expected ${status}, got ${r.status}`);const type=r.headers.get('content-type')||'';return type.includes('json')?r.json():r.text();}
 async function login(id){return req('/api/login',{id});}
 async function explore(token){return req('/api/exploration',{category:'plants',categoryTitle:'植物世界',item:'seed',itemTitle:'种子发芽',topic:'不同光照会影响绿豆发芽吗？',knowledge:'种子需要水分和空气。'},token);}
-const makeQuestions=text=>({'预见性研究':text,'不可预测性研究':'哪些变化可能无法预测？','两者关系研究':'两者有哪些联系？'});
+const makeQuestions=text=>({'预见性研究':text,'不可预测性研究':'哪些变化可能无法预测？'});
 const finalQuestion=(token,text,status=200)=>req('/api/task/W/final',{questions:makeQuestions(text)},token,status);
 async function initial(token,key,text,state){
  if(key==='K'||key==='L'){
@@ -104,7 +104,7 @@ test('Coze receives the latest confirmed question and only the current student c
  const updated=await chat(token,'D','如何记录发芽率？');
  const design=calls.at(-1);
  const context=design.additional_messages[0].content;
- for(const value of ['水量会影响绿豆的发芽率吗？','两者关系研究','种子发芽','种子需要水分和空气','已经观察到绿豆在湿纸巾上发芽']){
+ for(const value of ['水量会影响绿豆的发芽率吗？','种子发芽','种子需要水分和空气','已经观察到绿豆在湿纸巾上发芽']){
   assert.ok(context.includes(value),value);
  }
  assert.doesNotMatch(JSON.stringify(design.additional_messages),/旧版研究问题|旧问题的实验对话|初步问题|准备绿豆并记录变化/);
@@ -182,13 +182,13 @@ for(const [id,group] of [['N05','A'],['N15','B']]){
   assertResearchPanel(during,'已确认的旧问题？','预见性研究');assert.match(during,/id="methods-toggle"/);
   await req('/api/task/W/revise',{},token);
   const revising=await renderResumedStudent(t,token);
-  assert.doesNotMatch(revising,/class="panel research-question"/);assert.match(revising,/最终成果暂时锁定/);for(let i=0;i<3;i++)assert.match(revising,new RegExp('id="locked-final-'+i+'"[^>]*disabled'));
+  assert.doesNotMatch(revising,/class="panel research-question"/);assert.match(revising,/最终成果暂时锁定/);for(let i=0;i<2;i++)assert.match(revising,new RegExp('id="locked-final-'+i+'"[^>]*disabled'));
 
   await finalQuestion(token,'新的问题 < 光照？',403);await unlock(student,'W');await finalQuestion(token,'新的问题 < 光照？');
   await unlock(student,'D');
   const resumed=await login(id);
   assert.equal(resumed.state.current,'D');
-  const panel=assertResearchPanel(await renderResumedStudent(t,resumed.token),'新的问题 &lt; 光照？','两者关系研究');
+  const panel=assertResearchPanel(await renderResumedStudent(t,resumed.token),'新的问题 &lt; 光照？','不可预测性研究');
   assert.doesNotMatch(panel,/已确认的旧问题|未确认的初步问题/);
   const missing=await renderResumedStudent(t,resumed.token,s=>{
    const w=s.tasks.find(x=>x.key==='W');w.finalAnswer=null;w.finalDraft='不能显示的草稿';return s;
@@ -199,10 +199,10 @@ for(const [id,group] of [['N05','A'],['N15','B']]){
  });
 }
 
-test('all three question fields are mandatory; drafts, revision and design context survive resume',async t=>{
+test('both question fields are mandatory; drafts, revision and design context survive resume',async t=>{
  const x=await login('N06'),token=x.token;
  let s=await explore(token);
- const draft={'预见性研究':'能否预测蚯蚓出现？','不可预测性研究':'','两者关系研究':'规律与变化有关吗？'};
+ const draft={'预见性研究':'能否预测蚯蚓出现？','不可预测性研究':''};
  await req('/api/task/W/initial',{questions:draft},token,400);
  await req('/api/task/W/draft',{field:'initial',questions:draft},token);
  s=(await login('N06')).state;assert.deepEqual(s.tasks[0].initialDraftQuestions,draft);
@@ -214,7 +214,7 @@ test('all three question fields are mandatory; drafts, revision and design conte
  await req('/api/task/W/final',{questions:draft},token,400);
  await req('/api/task/W/draft',{field:'final',questions},token);
  const html=await renderResumedStudent(t,token);
- for(let i=0;i<3;i++)assert.match(html,new RegExp('id="final-input-'+i+'"'));
+ for(let i=0;i<2;i++)assert.match(html,new RegExp('id="final-input-'+i+'"'));
  assert.doesNotMatch(html,/选择研究方向|data-direction/);
  s=await req('/api/task/W/final',{questions},token);
  assert.deepEqual(s.tasks[0].finalQuestions,questions);
@@ -222,9 +222,9 @@ test('all three question fields are mandatory; drafts, revision and design conte
  for(const question of Object.values(questions))assert.ok(design.includes(question));
  s=await req('/api/task/W/revise',{},token);
  assert.deepEqual(s.tasks[0].finalDraftQuestions,questions);
- await unlock(x,'W');await req('/api/task/W/final',{questions:{...questions,'两者关系研究':'规律与偶然如何联系？'}},token);
+ await unlock(x,'W');await req('/api/task/W/final',{questions:{...questions}},token);
  const resumed=(await login('N06')).state;
- assert.equal(resumed.tasks[0].finalQuestions['两者关系研究'],'规律与偶然如何联系？');
+ assert.deepEqual(Object.keys(resumed.tasks[0].finalQuestions),['预见性研究','不可预测性研究']);
 });
 test('returning to topic without changes preserves progress; a changed topic archives earlier work',async()=>{
  const x=await login('N07'),token=x.token;
@@ -308,7 +308,7 @@ test('teacher current-stage labels follow group A Chinese stage names and group 
 test('custom topic is saved without invented encyclopedia and resumes on return',async t=>{
  const x=await login('N11'),token=x.token;
  const custom=await req('/api/exploration',{category:'animals',categoryTitle:'动物世界',item:'other',itemTitle:'仓鼠',topic:'仓鼠',knowledge:''},token);
- assert.equal(custom.exploration.knowledge,'');assert.equal(custom.exploration.itemTitle,'仓鼠');
+ assert.equal(custom.exploration.knowledge ,'');assert.equal(custom.exploration.itemTitle,'仓鼠');
  const resumed=await login('N11');assert.equal(resumed.state.exploration.item,'other');
  await renderResumedStudent(t,resumed.token,undefined,root=>{
   root.clickHandler({target:{closest:q=>q==='[data-topic]'?{}:null}});
@@ -339,7 +339,7 @@ test('voice input is continuous, resumes after silence and stops on user click',
 });
 test('both groups resume the final portfolio with confirmed summaries for every stage',async t=>{
  const calls=[];t.mock.method(globalThis,'fetch',async (url,options)=>{const req=JSON.parse(options.body);calls.push({url,...req});const prompt=req.messages[0].content;
- const result=prompt.includes('三个研究问题逐项')?{questions:makeQuestions('整理后的研究问题？')}:{text:
+ const result=prompt.includes('两个研究问题逐项')?{questions:makeQuestions('整理后的研究问题？')}:{text:
   prompt.includes('探究前已经知道')?'整理后的已知内容':prompt.includes('对探究过程的回顾')?'整理后的学习反思':'整理后的实验步骤'};return Response.json({choices:[{message:{content:JSON.stringify(result)}}]});});
  Object.assign(env,{AI_MODE:'coze',COZE_TOKEN:'stub',COZE_BOT_QUESTION:'question',COZE_BOT_DESIGN:'design',SUMMARY_API_KEY:'stub',SUMMARY_API_BASE:'https://summary.example/v1',SUMMARY_MODEL:'general-model'});t.after(()=>env.AI_MODE='mock');
  for(const [id,group] of [['N17','B'],['TEST_A','A']]){
@@ -378,8 +378,9 @@ test('both groups resume the final portfolio with confirmed summaries for every 
   assert.equal(editedD.tasks.find(v=>v.key==='D').unlockAt,initialD.tasks.find(v=>v.key==='D').unlockAt);
   assert.match(await renderResumedStudent(t,token),/修改后的实验设计/);
   if(id!=='TEST_A')await unlock(x,'D');
-  s=await req('/api/task/D/summary',{text:'就是先观察然后记下来'},token);let d=s.tasks.find(v=>v.key==='D');assert.equal(s.current,'D');assert.equal(d.pendingReview.summary.text,'整理后的实验步骤');const first=d.pendingReview.id;s=await req('/api/task/D/summary',{text:d.pendingReview.original.text},token);d=s.tasks.find(v=>v.key==='D');assert.notEqual(d.pendingReview.id,first);assert.equal(d.reviewAttempts.length,2);await req('/api/task/D/confirm-summary',{reviewId:first},token,409);
-  s=await req('/api/task/D/confirm-summary',{reviewId:d.pendingReview.id},token);d=s.tasks.find(v=>v.key==='D');assert.equal(d.finalAnswer,'整理后的实验步骤');assert.equal(d.finalReview.original.text,'就是先观察然后记下来');assert.equal(s.current,group==='A'?null:'L');
+  const attachment={overview:'就是先观察然后记下来',records:'观察时间和数量',image:'data:image/jpeg;base64,/9j/2Q==',note:'纸上表格备注'};
+  s=await req('/api/task/D/summary',attachment,token);let d=s.tasks.find(v=>v.key==='D');assert.equal(s.current,'D');assert.equal(d.pendingReview.summary.text,'整理后的实验步骤');const first=d.pendingReview.id;s=await req('/api/task/D/summary',d.pendingReview.original,token);d=s.tasks.find(v=>v.key==='D');assert.notEqual(d.pendingReview.id,first);assert.equal(d.reviewAttempts.length,2);await req('/api/task/D/confirm-summary',{reviewId:first},token,409);
+  s=await req('/api/task/D/confirm-summary',{reviewId:d.pendingReview.id},token);d=s.tasks.find(v=>v.key==='D');assert.equal(d.finalAnswer,'整理后的实验步骤');assert.equal(d.finalReview.original.overview,attachment.overview);assert.equal(d.finalReview.original.image,attachment.image);assert.equal(d.finalReview.original.note,attachment.note);assert.ok(calls.every(call=>!JSON.stringify(call).includes(attachment.image)));assert.equal(s.current,group==='A'?null:'L');
   if(group==='B'){
    const pending=await req('/api/task/L/summary',{text:'学习反思原文'},token);
    assert.equal(pending.current,'L');
