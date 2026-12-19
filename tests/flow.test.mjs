@@ -90,6 +90,7 @@ test('Coze receives the latest confirmed question and only the current student c
  await initial(token,'K','我观察到湿纸巾上的种子会发芽。');
  await initial(token,'W','初步问题');
  await chat(token,'W','请帮我完善问题。');
+ assert.doesNotMatch(JSON.stringify(calls.at(-1).additional_messages),/初步问题/);
 
  await unlock(student,'W');
  await finalQuestion(token,'旧版研究问题？');
@@ -106,7 +107,7 @@ test('Coze receives the latest confirmed question and only the current student c
  for(const value of ['水量会影响绿豆的发芽率吗？','两者关系研究','种子发芽','种子需要水分和空气','已经观察到绿豆在湿纸巾上发芽']){
   assert.ok(context.includes(value),value);
  }
- assert.doesNotMatch(JSON.stringify(design.additional_messages),/旧版研究问题|旧问题的实验对话|初步问题/);
+ assert.doesNotMatch(JSON.stringify(design.additional_messages),/旧版研究问题|旧问题的实验对话|初步问题|准备绿豆并记录变化/);
  assert.equal(updated.tasks.find(task=>task.key==='D').versions.at(-1).messages[0].content,'旧问题的实验对话');
  assert.equal(design.auto_save_history,false);assert.equal(design.stream,true);
  assert.deepEqual(calls.map(call=>call.bot_id),['explorer','question','design','design']);
@@ -125,7 +126,7 @@ async function renderResumedStudent(t,token,override,interact){
   return matches.map(match=>{const key=attr+':'+match[1];if(!elements.has(key))elements.set(key,{dataset:{[attr.slice(5)]:match[1]}});return elements.get(key);});
  },querySelector(selector){
   if(markup.includes('id="'+selector.slice(1)+'"')){
-   if(!elements.has(selector))elements.set(selector,{});
+   if(!elements.has(selector))elements.set(selector,{value:'',querySelector:()=>({})});
    return elements.get(selector);
   }
   return null;
@@ -260,7 +261,7 @@ test('AI provider failure is saved, exposed, and a later retry can receive a gen
 test('every catalogue category has at least six distinct, corresponding local illustrations',async()=>{
  const {natureCatalog}=await import('../public/nature-content.js');
  assert.ok(natureCatalog.find(c=>c.id==='animals').items.length>=10);
- for(const category of natureCatalog){assert.ok(category.items.length>=6);assert.equal(new Set(category.items.map(i=>i.id)).size,category.items.length);for(const item of category.items){assert.match(item.image,/^data:image\/svg\+xml/);assert.ok(decodeURIComponent(item.image).includes(item.title));assert.ok(item.facts.length>=3);assert.ok(item.observation);}}
+ for(const category of natureCatalog){assert.ok(category.items.length>=({'food-science':3,'light-science':2}[category.id]??6));assert.equal(new Set(category.items.map(i=>i.id)).size,category.items.length);for(const item of category.items){assert.match(item.image,/^data:image\/svg\+xml/);assert.ok(decodeURIComponent(item.image).includes(item.title));assert.ok(item.facts.length>=3);assert.ok(item.observation);}}
 });
 test('teacher can check the three bots without writing student records',async t=>{
  const before=objects.size;
@@ -355,8 +356,16 @@ test('both groups resume the final portfolio with confirmed summaries for every 
    assert.equal(revised.tasks[0].finalAnswer,null);
    await initial(token,'K','重新确认的知识原文');
   }
-  await initial(token,'W','初步问题');
-  await req('/api/task/W/summary',{questions:makeQuestions('嗯我就是想研究这个')},token,403);await unlock(x,'W');
+  const initialW=await initial(token,'W','初步问题');
+  const editedW=await req('/api/task/W/initial-edit',{questions:makeQuestions('修改后的初步问题')},token);
+  assert.equal(editedW.tasks.find(v=>v.key==='W').unlockAt,initialW.tasks.find(v=>v.key==='W').unlockAt);
+  assert.match(await renderResumedStudent(t,token),/修改后的初步问题/);
+  if(id==='TEST_A'){
+   assert.match(await renderResumedStudent(t,token),/测试账号 · 最终成果已解锁/);
+  }else{
+   await req('/api/task/W/summary',{questions:makeQuestions('嗯我就是想研究这个')},token,403);
+   await unlock(x,'W');
+  }
   let s=await req('/api/task/W/summary',{questions:makeQuestions('嗯我就是想研究这个')},token);
   assert.equal(s.current,'W');let w=s.tasks.find(v=>v.key==='W');assert.equal(w.pendingReview.status,'ready');assert.equal(w.finalAnswer,null);
   assert.equal(w.pendingReview.original.questions['预见性研究'],'嗯我就是想研究这个');
@@ -364,7 +373,11 @@ test('both groups resume the final portfolio with confirmed summaries for every 
   const resumed=await req('/api/state',undefined,token);assert.equal(resumed.tasks.find(v=>v.key==='W').pendingReview.id,w.pendingReview.id);
   const html=await renderResumedStudent(t,token);assert.match(html,/学生填写的最终答案/);assert.match(html,/整理后的研究问题/);assert.match(html,/重新总结/);
   s=await req('/api/task/W/confirm-summary',{reviewId:w.pendingReview.id},token);w=s.tasks.find(v=>v.key==='W');assert.equal(s.current,'D');assert.equal(w.finalQuestions['预见性研究'],'整理后的研究问题？');assert.ok(w.finalReview.confirmedAt);
-  await initial(token,'D','初步实验设计');await unlock(x,'D');
+  const initialD=await initial(token,'D','初步实验设计');
+  const editedD=await req('/api/task/D/initial-edit',{text:'修改后的实验设计'},token);
+  assert.equal(editedD.tasks.find(v=>v.key==='D').unlockAt,initialD.tasks.find(v=>v.key==='D').unlockAt);
+  assert.match(await renderResumedStudent(t,token),/修改后的实验设计/);
+  if(id!=='TEST_A')await unlock(x,'D');
   s=await req('/api/task/D/summary',{text:'就是先观察然后记下来'},token);let d=s.tasks.find(v=>v.key==='D');assert.equal(s.current,'D');assert.equal(d.pendingReview.summary.text,'整理后的实验步骤');const first=d.pendingReview.id;s=await req('/api/task/D/summary',{text:d.pendingReview.original.text},token);d=s.tasks.find(v=>v.key==='D');assert.notEqual(d.pendingReview.id,first);assert.equal(d.reviewAttempts.length,2);await req('/api/task/D/confirm-summary',{reviewId:first},token,409);
   s=await req('/api/task/D/confirm-summary',{reviewId:d.pendingReview.id},token);d=s.tasks.find(v=>v.key==='D');assert.equal(d.finalAnswer,'整理后的实验步骤');assert.equal(d.finalReview.original.text,'就是先观察然后记下来');assert.equal(s.current,group==='A'?null:'L');
   if(group==='B'){

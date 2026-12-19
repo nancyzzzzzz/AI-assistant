@@ -1,5 +1,5 @@
 import {api} from './api.js?v=2.0.0';
-import {natureCatalog,experimentMethods} from './nature-content.js?v=2.3.0';
+import {natureCatalog,experimentMethods} from './nature-content.js?v=2.4.0';
 const root=document.querySelector('#app'),identity=document.querySelector('#identity'),toast=document.querySelector('#toast');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let token=sessionStorage.getItem('nature-token')||'',state=null,busy=false,selectedCategory=null,selectedItem=null,activeMethod=null,timerId=null,saveTimer=null,viewingExplorer=false;
@@ -92,7 +92,7 @@ function renderExplorer(){stopVoice();root.classList?.add('explore-page');const 
  wireVoice();scrollMessages();
 }
 function stepper(){return `<nav class="steps">${state.tasks.map((t,i)=>`<div class="step ${t.completedAt?'done':state.current===t.key?'active':'locked'}"><div class="step-num">${t.completedAt?'✓':t.letter||String(i+1).padStart(2,'0')}</div><div><b>${esc(t.title)}</b><small>${t.completedAt?'已完成':state.current===t.key?'进行中':'待开始'}</small></div></div>`).join('')}</nav>`;}
-function timerMarkup(t){return `<div class="timer-card"><div><b>交流倒计时</b><small>满 15 分钟解锁最终成果</small></div><strong id="timer" data-unlock="${esc(t.unlockAt)}">15:00</strong></div>`;}
+function timerMarkup(t){if(state.student.test)return '<div class="timer-card"><b>测试账号 · 最终成果已解锁</b></div>';return `<div class="timer-card"><div><b>交流倒计时</b><small>满 15 分钟解锁最终成果</small></div><strong id="timer" data-unlock="${esc(t.unlockAt)}">15:00</strong></div>`;}
 function showChatError(message){notify(message);const messages=root.querySelector('#messages')||root.querySelector('#explorer-messages');if(messages){messages.insertAdjacentHTML?.('beforeend','<div class="chat-failed" role="alert">智能体暂未回复：'+esc(message)+'。请重新发送或联系老师。</div>');messages.scrollTop=messages.scrollHeight;}}
 function questionFields(prefix,values,locked=false){return '<div class="question-fields">'+directions.map((d,i)=>`<div class="question-field"><label for="${prefix}-${i}">${d}</label><textarea id="${prefix}-${i}" maxlength="2400" placeholder="${locked?'倒计时结束后可填写':'写下这个方面的问题…'}" ${locked?'disabled':'required'}>${esc(values?.[d]||'')}</textarea>${locked?'<span class="field-lock">🔒 未解锁</span>':voiceButton(prefix+'-'+i)}</div>`).join('')+'</div>';}
 function questionList(questions,fallback){return questions?'<dl class="question-list">'+directions.map(d=>`<div><dt>${d}</dt><dd>${esc(questions[d]||'未填写')}</dd></div>`).join('')+'</dl>':esc(fallback||'');}
@@ -102,13 +102,45 @@ function researchQuestionPanel(showGuidance=true){
  return `<section class="panel research-question" aria-labelledby="research-question-title"><h2 id="research-question-title">已确认的研究问题</h2><div class="research-question-text">${questionList(question.finalQuestions,question.finalAnswer)}</div>${showGuidance?`<p class="research-guidance">请围绕这个研究问题设计实验，收集证据回答三个方面。</p>`:''}</section>`;
 }
 function confirmedDesignPanel(){const d=state.tasks.find(x=>x.key==='D'&&x.completedAt);return d?.finalAnswer?`<section class="panel research-question"><h2>已确认的实验设计</h2><div class="research-question-text">${esc(d.finalReview?.status==='confirmed'?compactSummary(d.finalAnswer):d.finalAnswer)}</div></section>`:'';}
-function wireEntry(t,formSelector,field,prefix){
+function wireInitialEditor(t){
+ const form=root.querySelector('#edit-initial');
+ const multi=t.key==='W';
+ const read=()=>multi?{questions:Object.fromEntries(directions.map((label,i)=>[label,root.querySelector('#edit-initial-'+i).value.trim()]))}:{text:root.querySelector('#edit-initial-text').value.trim()};
+ const status=form.querySelector('[role="status"]');
+ let saved=JSON.stringify(read()),timer;
+ const dirty=()=>JSON.stringify(read())!==saved;
+ const save=async()=>{
+  clearTimeout(timer);
+  if(!dirty())return;
+  const data=read();
+  if((multi?Object.values(data.questions):[data.text]).some(value=>!value))throw Error('请填写完整的初步想法后再继续。');
+  status.textContent='正在保存…';
+  try{
+   adopt(await post('/api/task/'+t.key+'/initial-edit',data));
+   saved=JSON.stringify(data);
+   status.textContent=dirty()?'有修改待保存':'已保存';
+  }catch(error){status.textContent='保存失败，可重试。';throw error;}
+ };
+ form.oninput=()=>{
+  status.textContent='有修改待保存';
+  clearTimeout(timer);
+  timer=setTimeout(()=>form.requestSubmit(),650);
+ };
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(busy){if(dirty())timer=setTimeout(()=>form.requestSubmit(),650);return;}
+  busy=true;
+  try{await save();}catch(error){status.textContent=error.message;}finally{busy=false;}
+ };
+ return {save,dirty,lock:value=>{form.querySelector('fieldset').disabled=value;}};
+}
+function wireEntry(t,formSelector,field,prefix,editor){
  const form=root.querySelector(formSelector),multi=t.key==='W';if(!form)return;
  const inputs=multi?directions.map((_,i)=>root.querySelector('#'+prefix+'-'+i)):[root.querySelector('#'+prefix)];
  const get=()=>multi?{questions:Object.fromEntries(directions.map((d,i)=>[d,inputs[i].value]))}:{text:inputs[0].value};
  const draftKey=field+'Draft'+(multi?'Questions':'');
  for(const input of inputs)if(input)input.oninput=()=>{const d=get();t[draftKey]=multi?d.questions:d.text;clearTimeout(saveTimer);saveTimer=setTimeout(()=>post('/api/task/'+t.key+'/draft',{field,...d}).catch(()=>{}),500);};
- form.onsubmit=async e=>{e.preventDefault();if(busy)return notify('请等待智能体回复');const d=get();if(multi?directions.some(x=>!d.questions[x].trim()):!d.text.trim())return notify(multi?'请分别填写三个方面的研究问题':'请先填写内容');clearTimeout(saveTimer);try{if(field==='final'||!t.chat){busy=true;const button=form.querySelector('button.primary');if(button){button.disabled=true;button.textContent='正在整理表述…';}try{adopt(await post('/api/task/'+t.key+'/summary',d));}finally{busy=false;if(button){button.disabled=false;button.textContent='提交并整理表述 →';}}render();}else{adopt(await post('/api/task/'+t.key+'/'+field,d));render();notify('学习记录已保存。');}}catch(err){notify(err.message);}};
+ form.onsubmit=async e=>{e.preventDefault();if(busy)return notify('请等待智能体回复');const d=get();if(multi?directions.some(x=>!d.questions[x].trim()):!d.text.trim())return notify(multi?'请分别填写三个方面的研究问题':'请先填写内容');clearTimeout(saveTimer);try{if(field==='final'||!t.chat){busy=true;const button=form.querySelector('button.primary');if(button){button.disabled=true;button.textContent='正在整理表述…';}try{editor?.lock(true);await editor?.save();adopt(await post('/api/task/'+t.key+'/summary',d));}finally{editor?.lock(false);busy=false;if(button){button.disabled=false;button.textContent='提交并整理表述 →';}}render();}else{adopt(await post('/api/task/'+t.key+'/'+field,d));render();notify('学习记录已保存。');}}catch(err){notify(err.message);}};
 }
 function renderReview(t){
  const titles={K:'确认已知内容',W:'确认研究问题成果',D:'确认实验设计成果',L:'确认学习回顾'};
@@ -137,14 +169,17 @@ function renderTask(t){
  const heading=`<div class="task-head tone-${esc(t.key)}"><div class="task-icon">${t.letter|| (t.key==='W'?'?':'⌁')}</div><div><h2>${esc(t.title)}</h2><p>${esc(t.prompt)}</p></div></div>`;
  if(!t.chat||t.initial===null){
  const isW=t.key==='W',formId='initial-form',prefix='stage-initial';
- const entry=`<section class="panel solo">${heading}<form id="${formId}" class="solo-body"><label>${esc(t.input)}</label>${isW?questionFields(prefix,t.initialDraftQuestions):`<textarea id="${prefix}" maxlength="8000" placeholder="先独立写下你的初步想法…">${esc(t.initialDraft||t.initial||'')}</textarea>${voiceButton(prefix)}`}<div class="submit-row"><span class="micro">${t.chat?'提交后开始 15 分钟交流计时。':'你的原始输入会被完整保存。'}</span><button class="primary">${t.chat?'提交初步想法并开始交流 →':'提交并整理表述 →'}</button></div></form></section>`+(t.key==='D'?methodsPanel():'');
+ const entry=`<section class="panel solo">${heading}<form id="${formId}" class="solo-body"><label>${esc(t.input)}</label>${isW?questionFields(prefix,t.initialDraftQuestions):`<textarea id="${prefix}" maxlength="8000" placeholder="先独立写下你的初步想法…">${esc(t.initialDraft||t.initial||'')}</textarea>${voiceButton(prefix)}`}<div class="submit-row"><span class="micro">${t.chat?(state.student.test?'提交后即可填写最终成果。':'提交后开始 15 分钟交流计时。'):'你的原始输入会被完整保存。'}</span><button class="primary">${t.chat?'提交初步想法并开始交流 →':'提交并整理表述 →'}</button></div></form></section>`+(t.key==='D'?methodsPanel():'');
  root.innerHTML=progress+(t.key==='L'?`<div class="reflection-layout"><div class="reflection-context">${researchQuestionPanel(false)}${confirmedDesignPanel()}</div>${entry}</div>`:entry);
  wireEntry(t,'#'+formId,'initial',prefix);wireVoice();return;
  }
- const isUnlocked=Date.now()>=Date.parse(t.unlockAt||'9999-01-01'),isW=t.key==='W';
- root.innerHTML=`${progress}<section class="task-toolbar"><div class="panel task-banner">${heading}</div>${timerMarkup(t)}</section><section class="workspace"><article class="panel pane original"><div class="pane-head"><span class="pane-index">01</span><div><h3>${esc(t.input)}</h3><small>你的初步想法</small></div></div><div class="original-text">${isW?questionList(t.initialQuestions,t.initial):esc(t.initial||'')}</div><div class="note">已保存初步想法，接下来可以与智能体讨论。</div></article><article class="panel pane chat"><div class="pane-head"><span class="pane-index">02</span><div><h3>和智能体聊一聊</h3><small>${isW?'研究问题审核与提示':'实验设计审核与提示'}</small></div>${speechControls()}</div><div id="messages" class="messages">${(t.messages||[]).map(m=>`<div class="message ${m.role==='user'?'user':'ai'}"><span class="message-label">${m.role==='user'?'我':'自然小问号'}</span><div class="bubble">${esc(m.content)}</div>${replyReadButton(m)}${m.status==='failed'?'<small class="chat-failed">未收到回复 · '+esc(m.error||'请重试')+'</small>':''}</div>`).join('')||'<div class="empty-chat">把你的想法告诉智能体，一起完善探究计划。</div>'}</div><form id="chat-form" class="chat-form"><textarea id="chat-input" rows="2" maxlength="4000" placeholder="输入你想说的话…" required></textarea>${voiceButton('chat-input')}<button class="primary send">发送 ↑</button></form></article><article class="panel pane final-pane"><div class="pane-head"><span class="pane-index">03</span><div><h3>${esc(t.finalLabel)}</h3><small>${isUnlocked?'已解锁 · 请填写你的最终成果':'完成15分钟交流后解锁'}</small></div></div>${isUnlocked?`<form id="final-form" class="summary-form">${isW?(t.finalDraft&&!t.finalDraftQuestions?'<p class="micro">旧版已保存的答案：'+esc(t.finalDraft)+'</p>':'')+questionFields('final-input',t.finalDraftQuestions||t.finalQuestions):`<textarea id="final-input" maxlength="8000" placeholder="写下最终确定的内容…">${esc(t.finalDraft||'')}</textarea>${voiceButton('final-input')}`}<button class="primary">提交并整理表述 →</button></form>`:`<div class="locked-summary ${isW?'locked-questions':''}"><h4>🔒 最终成果暂时锁定</h4><p>倒计时结束后自动解锁，即可填写。</p>${isW?questionFields('locked-final',t.finalDraftQuestions||t.finalQuestions,true):''}</div>`}</article></section>${t.key==='D'?methodsPanel():''}`;
+ const isUnlocked=state.student.test||Date.now()>=Date.parse(t.unlockAt||'9999-01-01'),isW=t.key==='W';
+ root.innerHTML=`${progress}<section class="task-toolbar"><div class="panel task-banner">${heading}</div>${timerMarkup(t)}</section><section class="workspace"><article class="panel pane original"><div class="pane-head"><span class="pane-index">01</span><div><h3>${esc(t.input)}</h3><small>你的初步想法</small></div></div><form id="edit-initial" class="original-text"><fieldset>${isW?(!t.initialQuestions?`<p>原先填写的内容</p><p>${esc(t.initial)}</p>`:'')+questionFields('edit-initial',t.initialQuestions):`<label for="edit-initial-text">编辑初步实验设计</label><textarea id="edit-initial-text" rows="6" maxlength="8000" required>${esc(t.initial)}</textarea>${voiceButton('edit-initial-text')}`}</fieldset><div class="initial-edit-actions"><small role="status">修改后自动保存</small><button type="submit" class="method-open">保存修改</button></div></form><div class="note">接下来可以与智能体讨论，也可以继续修改初步想法。</div></article><article class="panel pane chat"><div class="pane-head"><span class="pane-index">02</span><div><h3>和智能体聊一聊</h3><small>${isW?'研究问题审核与提示':'实验设计审核与提示'}</small></div>${speechControls()}</div><div id="messages" class="messages">${(t.messages||[]).map(m=>`<div class="message ${m.role==='user'?'user':'ai'}"><span class="message-label">${m.role==='user'?'我':'自然小问号'}</span><div class="bubble">${esc(m.content)}</div>${replyReadButton(m)}${m.status==='failed'?'<small class="chat-failed">未收到回复 · '+esc(m.error||'请重试')+'</small>':''}</div>`).join('')||'<div class="empty-chat">把你的想法告诉智能体，一起完善探究计划。</div>'}</div><form id="chat-form" class="chat-form"><textarea id="chat-input" rows="2" maxlength="4000" placeholder="输入你想说的话…" required></textarea>${voiceButton('chat-input')}<button class="primary send">发送 ↑</button></form></article><article class="panel pane final-pane"><div class="pane-head"><span class="pane-index">03</span><div><h3>${esc(t.finalLabel)}</h3><small>${isUnlocked?'已解锁 · 请填写你的最终成果':'完成15分钟交流后解锁'}</small></div></div>${isUnlocked?`<form id="final-form" class="summary-form">${isW?(t.finalDraft&&!t.finalDraftQuestions?'<p class="micro">旧版已保存的答案：'+esc(t.finalDraft)+'</p>':'')+questionFields('final-input',t.finalDraftQuestions||t.finalQuestions):`<textarea id="final-input" maxlength="8000" placeholder="写下最终确定的内容…">${esc(t.finalDraft||'')}</textarea>${voiceButton('final-input')}`}<button class="primary">提交并整理表述 →</button></form>`:`<div class="locked-summary ${isW?'locked-questions':''}"><h4>🔒 最终成果暂时锁定</h4><p>倒计时结束后自动解锁，即可填写。</p>${isW?questionFields('locked-final',t.finalDraftQuestions||t.finalQuestions,true):''}</div>`}</article></section>${t.key==='D'?methodsPanel():''}`;
+ const editor=wireInitialEditor(t);
  const cf=root.querySelector('#chat-form');cf.onsubmit=async e=>{
  e.preventDefault();if(busy)return;const input=root.querySelector('#chat-input'),value=input.value.trim();if(!value)return;const send=cf.querySelector('.send');busy=true;send.disabled=true;send.textContent='等待回复…';try{
+ editor.lock(true);
+ await editor.save();
  const requestId=crypto.randomUUID();
  const result=await post('/api/task/'+t.key+'/chat',{text:value,requestId});
  adopt(result);busy=false;render();
@@ -152,12 +187,12 @@ function renderTask(t){
   const reply=result.tasks.find(task=>task.key===t.key)?.messages.find(message=>message.role==='assistant'&&message.request_id===requestId);
   readReply(reply?.content);
  }
- }catch(err){showChatError(err.message);}finally{busy=false;send.disabled=false;send.textContent='发送 ↑';}
+ }catch(err){showChatError(err.message);}finally{editor.lock(false);busy=false;send.disabled=false;send.textContent='发送 ↑';}
  };
- wireEntry(t,'#final-form','final','final-input');startTimer(t);wireVoice();scrollMessages();
+ wireEntry(t,'#final-form','final','final-input',editor);startTimer(t,editor);wireVoice();scrollMessages();
 }
 
-function startTimer(t){clearInterval(timerId);const el=root.querySelector('#timer');if(!el)return;if(Date.now()>=Date.parse(t.unlockAt)){el.textContent='已解锁';return;}const update=()=>{const remain=Math.max(0,Date.parse(t.unlockAt)-Date.now()),m=String(Math.floor(remain/60000)).padStart(2,'0'),s=String(Math.floor(remain%60000/1000)).padStart(2,'0');el.textContent=remain?m+':'+s:'已解锁';if(remain===0&&!busy&&root.querySelector('#methods-content')?.hidden!==false){clearInterval(timerId);render();}};update();timerId=setInterval(update,1000);}
+function startTimer(t,editor){clearInterval(timerId);const el=root.querySelector('#timer');if(!el)return;if(Date.now()>=Date.parse(t.unlockAt)){el.textContent='已解锁';return;}const update=()=>{const remain=Math.max(0,Date.parse(t.unlockAt)-Date.now()),m=String(Math.floor(remain/60000)).padStart(2,'0'),s=String(Math.floor(remain%60000/1000)).padStart(2,'0');el.textContent=remain?m+':'+s:'已解锁';if(remain===0&&!busy&&!editor.dirty()&&root.querySelector('#methods-content')?.hidden!==false){clearInterval(timerId);render();}};update();timerId=setInterval(update,1000);}
 function methodsPanel(){return `<section class="methods-fullscreen" id="methods-content" hidden role="dialog" aria-modal="true" aria-label="实验方法小百科"><div class="methods-header"><button type="button" class="subtle" id="methods-close">← 返回实验设计</button><h1>实验方法小百科</h1><p>选择一种方法，了解科学家怎样寻找答案。</p></div><div class="methods-inner"><div class="method-grid">${experimentMethods.map(m=>`<button type="button" class="method-card" data-method="${m.id}"><img src="${esc(m.image)}" alt="" loading="lazy"><b>${esc(m.title)}</b><small>${esc(m.tag)}</small></button>`).join('')}</div><div id="method-detail">${activeMethod?methodDetail(activeMethod):'<p class="micro">点击上方实验方法查看介绍、例子和步骤。</p>'}</div></div></section>`;}
 function methodDetail(id){const m=experimentMethods.find(x=>x.id===id);if(!m)return '';return `<article class="method-detail"><img src="${esc(m.image)}" alt=""><div><h3>${esc(m.title)} · ${esc(m.tag)}</h3><p>${esc(m.summary)}</p><b>举个例子</b><p>${esc(m.example)}</p><b>可以怎样做？</b><ol>${m.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="method-notice">小提醒：${esc(m.notice)}</p></div></article>`;}
 root.addEventListener('click',e=>{
