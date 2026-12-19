@@ -324,3 +324,13 @@
 .design-image-add{position:relative;display:grid;place-items:center;width:64px;height:64px;border:1px dashed #81a992;border-radius:10px;background:#edf5ef;color:#255d49;font-size:29px;cursor:pointer}
 .design-image-add:hover,.design-image-add:focus-within{background:#e1eee4;outline:2px solid #81a992;outline-offset:2px}
 .design-image-add input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+
+/* Message content scrolls inside the allocated space and cannot resize the grid. */
+.study-page .workspace .messages,.explore-page .explorer-messages{
+ contain:size;
+ overflow-y:auto;
+ overflow-x:hidden;
+ overscroll-behavior-y:contain;
+ overflow-wrap:anywhere;
+}
+.study-page .workspace .chat-form,.explore-page .explorer-chat .chat-form{flex-shrink:0}

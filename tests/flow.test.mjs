@@ -91,6 +91,7 @@ test('Coze receives the latest confirmed question and only the current student c
  await initial(token,'W','初步问题');
  await chat(token,'W','请帮我完善问题。');
  assert.doesNotMatch(JSON.stringify(calls.at(-1).additional_messages),/初步问题/);
+ assert.match(JSON.stringify(calls.at(-1).additional_messages),/直接给出具体修改建议/);
 
  await unlock(student,'W');
  await finalQuestion(token,'旧版研究问题？');
