@@ -334,3 +334,11 @@
  overflow-wrap:anywhere;
 }
 .study-page .workspace .chat-form,.explore-page .explorer-chat .chat-form{flex-shrink:0}
+
+.initial-design-field{display:grid;gap:10px}
+.initial-design-field+.initial-design-field{margin-top:16px}
+.initial-design-field textarea{margin:0;min-height:clamp(96px,15vh,160px)}
+.design-final-fields>textarea{margin-top:6px}
+.design-summary-heading{display:block;color:var(--green,#246955);font-size:.9em;line-height:1.45;margin-bottom:4px}
+.design-summary-heading:not(:first-child){margin-top:12px}
+.encyclopedia-video{display:inline-flex;text-decoration:none;margin:4px 0 12px}
