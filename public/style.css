@@ -351,3 +351,22 @@
 .portfolio-attachment img{display:block;margin-top:8px}
 
 .design-image-add.locked-image-add{background:#eef1ef;border-color:#bdc9c0;color:#67776c;cursor:not-allowed;opacity:1;outline:0}
+
+.study-page .solo-body.initial-design-entry{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ align-items:stretch;
+ column-gap:20px;
+}
+.initial-design-entry>label,.initial-design-entry>.submit-row{grid-column:1/-1}
+.initial-design-entry>.initial-design-field+.initial-design-field{margin-top:0}
+.initial-design-entry>.initial-design-field{grid-template-rows:auto 1fr}
+.study-page .initial-design-entry textarea{height:100%;min-height:clamp(150px,24dvh,260px)}
+.study-page .design-workspace #edit-initial{display:flex;flex-direction:column}
+.design-workspace #edit-initial fieldset{display:flex;flex:1;flex-direction:column}
+.design-workspace #edit-initial .initial-design-field:first-child{flex:1;grid-template-rows:auto minmax(0,1fr)}
+.design-workspace #edit-initial .initial-design-field:first-child textarea{height:100%;min-height:clamp(125px,19dvh,205px)}
+@media(max-width:650px){
+ .study-page .solo-body.initial-design-entry{grid-template-columns:minmax(0,1fr)}
+ .initial-design-entry>.initial-design-field+.initial-design-field{margin-top:16px}
+}
