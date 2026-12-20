@@ -91,7 +91,7 @@ test('Coze receives the latest confirmed question and only the current student c
  await initial(token,'W','初步问题');
  await chat(token,'W','请帮我完善问题。');
  assert.doesNotMatch(JSON.stringify(calls.at(-1).additional_messages),/初步问题/);
- assert.match(JSON.stringify(calls.at(-1).additional_messages),/直接给出具体修改建议/);
+ assert.match(JSON.stringify(calls.at(-1).additional_messages),/不提供参考示例/);
 
  await unlock(student,'W');
  await finalQuestion(token,'旧版研究问题？');
@@ -378,9 +378,19 @@ test('both groups resume the final portfolio with confirmed summaries for every 
   const editedD=await req('/api/task/D/initial-edit',{text:'修改后的实验设计'},token);
   assert.equal(editedD.tasks.find(v=>v.key==='D').unlockAt,initialD.tasks.find(v=>v.key==='D').unlockAt);
   assert.match(await renderResumedStudent(t,token),/修改后的实验设计/);
-  if(id!=='TEST_A')await unlock(x,'D');
+  if(id!=='TEST_A'){
+   const locked=await renderResumedStudent(t,token);
+   assert.match(locked,/和自然小问号聊一聊/);
+   assert.match(locked,/<textarea id="final-input"[^>]*disabled/);
+   assert.match(locked,/<textarea id="design-records"[^>]*disabled/);
+   assert.match(locked,/实验辅助材料（选填）/);
+   assert.match(locked,/<button[^>]*locked-image-add[^>]*disabled/);
+   assert.doesNotMatch(locked,/<input id="design-image"/);
+   await unlock(x,'D');
+  }
   const attachment={overview:'就是先观察然后记下来',records:'观察时间和数量',image:'data:image/jpeg;base64,/9j/2Q==',note:'纸上表格备注'};
   s=await req('/api/task/D/summary',attachment,token);let d=s.tasks.find(v=>v.key==='D');assert.equal(s.current,'D');assert.equal(d.pendingReview.summary.text,'整理后的实验步骤');const first=d.pendingReview.id;s=await req('/api/task/D/summary',d.pendingReview.original,token);d=s.tasks.find(v=>v.key==='D');assert.notEqual(d.pendingReview.id,first);assert.equal(d.reviewAttempts.length,2);await req('/api/task/D/confirm-summary',{reviewId:first},token,409);
+  assert.doesNotMatch(await renderResumedStudent(t,token),/data:image\/jpeg|纸上表格备注/);
   s=await req('/api/task/D/confirm-summary',{reviewId:d.pendingReview.id},token);d=s.tasks.find(v=>v.key==='D');assert.equal(d.finalAnswer,'整理后的实验步骤');assert.equal(d.finalReview.original.overview,attachment.overview);assert.equal(d.finalReview.original.image,attachment.image);assert.equal(d.finalReview.original.note,attachment.note);assert.ok(calls.every(call=>!JSON.stringify(call).includes(attachment.image)));assert.equal(s.current,group==='A'?null:'L');
   if(group==='B'){
    const pending=await req('/api/task/L/summary',{text:'学习反思原文'},token);
@@ -394,6 +404,8 @@ test('both groups resume the final portfolio with confirmed summaries for every 
   assert.match(finished,/我的探究成果/);
   assert.match(finished,/整理后的研究问题/);
   assert.match(finished,/整理后的实验步骤/);
+  assert.match(finished,/<details class="portfolio-attachment"><summary>实验辅助材料（点击查看）<\/summary>/);
+  assert.ok(finished.includes(attachment.image));
   assert.doesNotMatch(finished,/就是先观察然后记下来|学习反思原文|早期记录/);
   if(group==='B'){
    assert.match(finished,/整理后的已知内容/);

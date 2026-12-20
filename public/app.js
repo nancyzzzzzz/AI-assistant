@@ -85,7 +85,7 @@ function renderCompletion(){
  root.innerHTML=`<section class="completion-heading"><div><h1>我的探究成果</h1>${topic?`<p>研究主题：${esc(topic)}</p>`:''}</div><button class="subtle" data-topic>查看或修改研究主题</button></section><div class="completion-grid">${state.tasks.map(t=>{
   const summary=t.finalReview?.status==='confirmed'?t.finalReview.summary:null;
   const answer=t.key==='W'?questionList(summary?.questions||t.finalQuestions,summary?.text||t.finalAnswer):(t.key==='D'?designSummary:esc)(summary?compactSummary(summary.text):t.finalAnswer||(!t.chat?t.initial:'')||'');
-  return `<article class="panel completion-card"><h2 class="tone-${t.key}">${t.letter?esc(t.letter)+' · ':''}${esc(t.title)}</h2><div class="completion-answer">${summary?'':'<p class="micro">早期记录 · 已保存的答案</p>'}${answer||'<p class="micro">暂无已保存的成果。</p>'}${designAttachment(t.finalReview?.original)}</div></article>`;
+  return `<article class="panel completion-card"><h2 class="tone-${t.key}">${t.letter?esc(t.letter)+' · ':''}${esc(t.title)}</h2><div class="completion-answer">${summary?'':'<p class="micro">早期记录 · 已保存的答案</p>'}${answer||'<p class="micro">暂无已保存的成果。</p>'}${designAttachment(t.finalReview?.original,true)}</div></article>`;
  }).join('')}</div>`;
 }
 function scrollMessages(){const box=root.querySelector('#messages')||root.querySelector('#explorer-messages');if(box)box.scrollTop=box.scrollHeight;}
@@ -146,19 +146,22 @@ function wireInitialEditor(t){
  };
  return {save,dirty,lock:value=>{form.querySelector('fieldset').disabled=value;}};
 }
-function designAttachment(value){
+function designAttachment(value,collapsed=false){
  if(!value)return '';
  const image=typeof value.image==='string'&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(value.image)?value.image:'';
+ if(collapsed)return image||value.note?`<details class="portfolio-attachment"><summary>实验辅助材料（点击查看）</summary>${designAttachment(value)}</details>`:'';
  return image||value.note?`<div class="design-attachment">${image?`<img src="${esc(image)}" alt="学生上传的实验辅助材料">`:''}${value.note?`<p>${esc(value.note)}</p>`:''}</div>`:'';
 }
-function designFields(t){
+function designFields(t,locked=false){
  const draft=t.designDraft||{};
+ const fieldState=locked?'disabled placeholder="倒计时结束后可填写"':'required';
+ const fieldAction=id=>locked?'<span class="field-lock">🔒 未解锁</span>':voiceButton(id);
  return `<div class="design-final-fields">
-  <div class="design-field-heading"><label for="final-input">总体实验设计</label>${voiceButton('final-input')}</div>
-  <textarea id="final-input" maxlength="3500" required>${esc(draft.overview??t.finalDraft??'')}</textarea>
-  <div class="design-field-heading"><label for="design-records">实验需要记录的内容</label>${voiceButton('design-records')}</div>
-  <textarea id="design-records" maxlength="3500" required>${esc(draft.records??'')}</textarea>
-  <div class="design-materials">
+  <div class="design-field-heading"><label for="final-input">总体实验设计</label>${fieldAction('final-input')}</div>
+  <textarea id="final-input" maxlength="3500" ${fieldState}>${esc(draft.overview??t.finalDraft??'')}</textarea>
+  <div class="design-field-heading"><label for="design-records">实验需要记录的内容</label>${fieldAction('design-records')}</div>
+  <textarea id="design-records" maxlength="3500" ${fieldState}>${esc(draft.records??'')}</textarea>
+  ${locked?`<div class="design-materials"><strong>实验辅助材料（选填）</strong><p class="micro">倒计时结束后可添加图片。</p><button type="button" class="design-image-add locked-image-add" aria-label="添加实验辅助材料图片（未解锁）" disabled>＋</button></div>`:`<div class="design-materials">
    <label for="design-image"><strong>实验辅助材料（选填）</strong></label>
    <p id="design-image-help" class="micro">可添加手绘记录表、实验示意图或其他辅助材料的图片。</p>
    <div class="design-image-actions">
@@ -166,7 +169,7 @@ function designFields(t){
     <label class="design-image-add"><span aria-hidden="true">＋</span><input id="design-image" type="file" accept="image/jpeg,image/png,image/webp" aria-label="添加或更换辅助材料图片" aria-describedby="design-image-help"></label>
     <button id="remove-design-image" type="button" class="subtle" ${draft.image?'':'hidden'}>移除图片</button>
    </div>
-  </div>
+  </div>`}
  </div>`;
 }
 async function prepareDesignImage(file){
@@ -214,7 +217,7 @@ function wireEntry(t,formSelector,field,prefix,editor){
 function renderReview(t){
  const titles={K:'确认已知内容',W:'确认研究问题成果',D:'确认实验设计成果',L:'确认学习回顾'};
  const r=t.pendingReview,ready=r.status==='ready'&&r.source==='general-model'&&r.stage===t.key,format=(value,organized=false)=>t.key==='W'?questionList(value?.questions,''):(t.key==='D'?designSummary:esc)(organized?compactSummary(value?.text):value?.text||'');
- root.innerHTML=`<section class="review-heading"><h1>${titles[t.key]}</h1><p>独立文字整理助手只整理你的文字表达，不替你增加研究内容。请认真比较左右两栏，确认符合自己的原意。</p></section><section class="review-grid"><article class="panel review-card"><h2>学生填写的最终答案 · 原文</h2><div class="review-body">${format(r.original)}${designAttachment(r.original)}</div></article><article class="panel review-card"><h2>独立文字整理助手 · 整理后的答案</h2><div class="review-body">${ready?format(r.summary,true):(r.status==='failed'?'<p class="chat-failed" role="alert">整理失败：'+esc(r.error||'请重新总结')+'</p><p class="micro">原文已保存，可点击重新总结。</p>':'<p class="micro">旧版或尚未完成的结果不可直接确认，请点击重新总结。</p>')}</div></article></section><div class="review-actions"><button id="review-edit" class="subtle">← 返回修改原文</button><div class="review-controls"><button id="review-retry" class="method-open">↻ 重新总结</button>${ready?'<button id="review-confirm" class="primary">确认整理后的答案，'+(state.tasks.at(-1)?.key===t.key?'查看探究成果':'进入下一阶段')+' →</button>':''}</div></div>`;
+ root.innerHTML=`<section class="review-heading"><h1>${titles[t.key]}</h1><p>独立文字整理助手只整理你的文字表达，不替你增加研究内容。请认真比较左右两栏，确认符合自己的原意。</p></section><section class="review-grid"><article class="panel review-card"><h2>学生填写的最终答案 · 原文</h2><div class="review-body">${format(r.original)}</div></article><article class="panel review-card"><h2>独立文字整理助手 · 整理后的答案</h2><div class="review-body">${ready?format(r.summary,true):(r.status==='failed'?'<p class="chat-failed" role="alert">整理失败：'+esc(r.error||'请重新总结')+'</p><p class="micro">原文已保存，可点击重新总结。</p>':'<p class="micro">旧版或尚未完成的结果不可直接确认，请点击重新总结。</p>')}</div></article></section><div class="review-actions"><button id="review-edit" class="subtle">← 返回修改原文</button><div class="review-controls"><button id="review-retry" class="method-open">↻ 重新总结</button>${ready?'<button id="review-confirm" class="primary">确认整理后的答案，'+(state.tasks.at(-1)?.key===t.key?'查看探究成果':'进入下一阶段')+' →</button>':''}</div></div>`;
  const edit=root.querySelector('#review-edit'),confirm=root.querySelector('#review-confirm'),retry=root.querySelector('#review-retry');
  const run=async(action,data,button,label)=>{
   if(busy)return;
@@ -243,7 +246,7 @@ function renderTask(t){
  wireEntry(t,'#'+formId,'initial',prefix);wireVoice();return;
  }
  const isUnlocked=state.student.test||Date.now()>=Date.parse(t.unlockAt||'9999-01-01'),isW=t.key==='W';
- root.innerHTML=`${progress}<section class="task-toolbar"><div class="panel task-banner">${heading}</div>${timerMarkup(t)}</section><section class="workspace ${isW?'':'design-workspace'}"><article class="panel pane original"><div class="pane-head"><span class="pane-index">01</span><div><h3>${esc(t.input)}</h3><small>你的初步想法</small></div></div><form id="edit-initial" class="original-text"><fieldset>${isW?(!t.initialQuestions?`<p>原先填写的内容</p><p>${esc(t.initial)}</p>`:'')+questionFields('edit-initial',t.initialQuestions):initialDesignFields('edit-initial-text',t.initial,t.initialRecords)}</fieldset><div class="initial-edit-actions"><small role="status">修改后自动保存</small><button type="submit" class="method-open">保存修改</button></div></form><div class="note">接下来可以与智能体讨论，也可以继续修改初步想法。</div></article><article class="panel pane chat"><div class="pane-head"><span class="pane-index">02</span><div><h3>和智能体聊一聊</h3><small>${isW?'研究问题审核与提示':'实验设计审核与提示'}</small></div>${speechControls()}</div><div id="messages" class="messages">${(t.messages||[]).map(m=>`<div class="message ${m.role==='user'?'user':'ai'}"><span class="message-label">${m.role==='user'?'我':'自然小问号'}</span><div class="bubble">${esc(m.role==='user'?m.content:assistantMessage(m.content))}</div>${replyReadButton(m)}${m.status==='failed'?'<small class="chat-failed">未收到回复 · '+esc(m.error||'请重试')+'</small>':''}</div>`).join('')||'<div class="empty-chat">把你的想法告诉智能体，一起完善探究计划。</div>'}</div><form id="chat-form" class="chat-form"><textarea id="chat-input" rows="2" maxlength="4000" placeholder="输入你想说的话…" required></textarea>${voiceButton('chat-input')}<button class="primary send">发送 ↑</button></form></article><article class="panel pane final-pane"><div class="pane-head"><span class="pane-index">03</span><div><h3>${esc(t.finalLabel)}</h3><small>${isUnlocked?'已解锁 · 请填写你的最终成果':'完成15分钟交流后解锁'}</small></div></div>${isUnlocked?`<form id="final-form" class="summary-form">${isW?(t.finalDraft&&!t.finalDraftQuestions?'<p class="micro">旧版已保存的答案：'+esc(t.finalDraft)+'</p>':'')+questionFields('final-input',t.finalDraftQuestions||t.finalQuestions):designFields(t)}<button class="primary">提交并整理表述 →</button></form>`:`<div class="locked-summary ${isW?'locked-questions':''}"><h4>🔒 最终成果暂时锁定</h4><p>倒计时结束后自动解锁，即可填写。</p>${isW?questionFields('locked-final',t.finalDraftQuestions||t.finalQuestions,true):''}</div>`}</article></section>${t.key==='D'?methodsPanel():''}`;
+ root.innerHTML=`${progress}<section class="task-toolbar"><div class="panel task-banner">${heading}</div>${timerMarkup(t)}</section><section class="workspace ${isW?'':'design-workspace'}"><article class="panel pane original"><div class="pane-head"><span class="pane-index">01</span><div><h3>${esc(t.input)}</h3><small>你的初步想法</small></div></div><form id="edit-initial" class="original-text"><fieldset>${isW?(!t.initialQuestions?`<p>原先填写的内容</p><p>${esc(t.initial)}</p>`:'')+questionFields('edit-initial',t.initialQuestions):initialDesignFields('edit-initial-text',t.initial,t.initialRecords)}</fieldset><div class="initial-edit-actions"><small role="status">修改后自动保存</small><button type="submit" class="method-open">保存修改</button></div></form><div class="note">接下来可以与自然小问号讨论，也可以继续修改初步想法。</div></article><article class="panel pane chat"><div class="pane-head"><span class="pane-index">02</span><div><h3>和自然小问号聊一聊</h3><small>${isW?'研究问题审核与提示':'实验设计审核与提示'}</small></div>${speechControls()}</div><div id="messages" class="messages">${(t.messages||[]).map(m=>`<div class="message ${m.role==='user'?'user':'ai'}"><span class="message-label">${m.role==='user'?'我':'自然小问号'}</span><div class="bubble">${esc(m.role==='user'?m.content:assistantMessage(m.content))}</div>${replyReadButton(m)}${m.status==='failed'?'<small class="chat-failed">未收到回复 · '+esc(m.error||'请重试')+'</small>':''}</div>`).join('')||'<div class="empty-chat">把你的想法告诉自然小问号，一起完善探究计划。</div>'}</div><form id="chat-form" class="chat-form"><textarea id="chat-input" rows="2" maxlength="4000" placeholder="输入你想说的话…" required></textarea>${voiceButton('chat-input')}<button class="primary send">发送 ↑</button></form></article><article class="panel pane final-pane"><div class="pane-head"><span class="pane-index">03</span><div><h3>${esc(t.finalLabel)}</h3><small>${isUnlocked?'已解锁 · 请填写你的最终成果':'完成15分钟交流后解锁'}</small></div></div>${isUnlocked?`<form id="final-form" class="summary-form">${isW?(t.finalDraft&&!t.finalDraftQuestions?'<p class="micro">旧版已保存的答案：'+esc(t.finalDraft)+'</p>':'')+questionFields('final-input',t.finalDraftQuestions||t.finalQuestions):designFields(t)}<button class="primary">提交并整理表述 →</button></form>`:`<div class="locked-summary locked-questions ${isW?'':'locked-design'}"><h4>🔒 最终成果暂时锁定</h4><p>倒计时结束后自动解锁，即可填写。</p>${isW?questionFields('locked-final',t.finalDraftQuestions||t.finalQuestions,true):designFields(t,true)}</div>`}</article></section>${t.key==='D'?methodsPanel():''}`;
  const editor=wireInitialEditor(t);
  const finalForm=wireEntry(t,'#final-form','final','final-input',editor);
  const cf=root.querySelector('#chat-form');cf.onsubmit=async e=>{
