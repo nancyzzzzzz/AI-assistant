@@ -370,3 +370,9 @@
  .study-page .solo-body.initial-design-entry{grid-template-columns:minmax(0,1fr)}
  .initial-design-entry>.initial-design-field+.initial-design-field{margin-top:16px}
 }
+
+@media(min-width:651px){
+ .study-page .solo-body.initial-design-entry{grid-template-rows:auto minmax(200px,1fr) auto;row-gap:16px}
+ .study-page .initial-design-entry>.initial-design-field{grid-template-rows:auto minmax(0,1fr)}
+ .study-page .initial-design-entry textarea{min-height:0}
+}
