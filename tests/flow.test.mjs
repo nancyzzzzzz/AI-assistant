@@ -126,6 +126,10 @@ async function renderResumedStudent(t,token,override,interact){
   const attr=selector.slice(1,-1),matches=[...markup.matchAll(new RegExp(attr+'="([^"]+)"','g'))];
   return matches.map(match=>{const key=attr+':'+match[1];if(!elements.has(key))elements.set(key,{dataset:{[attr.slice(5)]:match[1]}});return elements.get(key);});
  },querySelector(selector){
+  if(selector==='.final-pane'&&markup.includes('class="panel pane final-pane"')){
+   if(!elements.has(selector))elements.set(selector,{querySelectorAll:()=>[],set innerHTML(value){markup=markup.replace(/(<article class="panel pane final-pane">)[\s\S]*?(<\/article>)/,(_,start,end)=>start+value+end);}});
+   return elements.get(selector);
+  }
   if(markup.includes('id="'+selector.slice(1)+'"')){
    if(!elements.has(selector))elements.set(selector,{value:'',querySelector:()=>({})});
    return elements.get(selector);
@@ -148,7 +152,7 @@ async function renderResumedStudent(t,token,override,interact){
   assert.ok(root.innerHTML,'student app rendered');
   assert.equal(root.querySelector('#logout'),null);
   assert.equal(typeof logoutButton.onclick,'function','logout belongs to identity header');
-  if(interact)await interact(root);
+  if(interact)await interact(root,()=>interval.mock.calls.at(-1).arguments[0]());
   return root.innerHTML;
  }finally{
   fetch.mock.restore();interval.mock.restore();
@@ -425,3 +429,29 @@ test('independent model rejects research-question output for experiment design a
  await assert.rejects(summarizeFinal({env:config,stage:'D',original:{text:'观察环境并记录瓢虫数量'}}),/尚未配置/);assert.equal(calls,0);
  await assert.rejects(summarizeFinal({env:{...config,SUMMARY_API_KEY:'stub',SUMMARY_API_BASE:'https://summary.example/v1',SUMMARY_MODEL:'general'},stage:'D',original:{text:'观察环境并记录瓢虫数量'}}),/不是实验设计/);assert.equal(calls,1);
 });
+
+test('countdown unlocks the final form without replacing unfinished input',async t=>{
+ objects.clear();
+ const {token}=await login('N11');
+ await explore(token);
+ await initial(token,'W','初步问题');
+ let currentTime=10000;
+ const date=t.mock.method(Date,'now',()=>currentTime);
+ try{
+  await renderResumedStudent(t,token,state=>{
+   state.tasks.find(task=>task.key==='W').unlockAt=new Date(10500).toISOString();
+   return state;
+  },(root,tick)=>{
+   const draft=root.querySelector('#edit-initial-0');
+   draft.value='尚未保存的修改';
+   assert.equal(root.querySelector('#timer').textContent,'00:01');
+   assert.equal(root.querySelector('#final-form'),null);
+   currentTime=10500;
+   tick();
+   assert.equal(root.querySelector('#timer').textContent,'已解锁');
+   assert.equal(root.querySelector('#edit-initial-0').value,'尚未保存的修改');
+   assert.ok(root.querySelector('#final-form'));
+  });
+ }finally{date.mock.restore();}
+});
+
