@@ -1,5 +1,5 @@
 import {api} from './api.js?v=2.0.0';
-import {natureCatalog,experimentMethods} from './nature-content.js?v=2.4.1';
+import {natureCatalog,experimentMethods} from './nature-content.js?v=2.4.2';
 const root=document.querySelector('#app'),identity=document.querySelector('#identity'),toast=document.querySelector('#toast');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let token=sessionStorage.getItem('nature-token')||'',state=null,busy=false,selectedCategory=null,selectedItem=null,activeMethod=null,timerId=null,saveTimer=null,viewingExplorer=false;
